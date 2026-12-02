@@ -37,8 +37,9 @@ PIN no primeiro acesso e filtro por data em todas as telas (hoje, 7 dias, mês, 
 - **Vendas:** produto, tamanho, quantidade, valor (preenche pelo cardápio), forma de pagamento e situação (pago, encomenda a receber, cancelado).
 - **Gastos:** únicos ou que se repetem (semanal, quinzenal, mensal). Os recorrentes entram uma vez e contam sozinhos em cada período, até hoje.
 - **Investimentos:** com estimativa de em quantos meses o investimento volta, pelo lucro dos últimos 90 dias.
-- **Produtos:** custo de cada tamanho, sobra por unidade e margem.
-- **Dados:** exemplo, backup em CSV/JSON, importação, trocar PIN, apagar tudo. O JSON usa campos simples (vendas: data, slug, opcao, qtd, valor, status, pagamento) para facilitar uma integração futura com um robô de WhatsApp.
+- **Ingredientes:** cadastrados uma vez (embalagem + preço pago). Se o preço mudar, atualize ali: o painel guarda o histórico e mostra, em R$, quanto subiu ou caiu o custo das receitas que usam o ingrediente.
+- **Receitas:** o produto não é fixo. "Adicionar receita" monta a receita com ingredientes e quantidades (e outros custos, como caixa e gás); o custo por item sai sozinho, com a sobra em R$ e a margem, o preço sugerido para a margem que você quiser e o ranking de onde ganha mais e menos. Ingrediente novo criado dentro da receita já fica salvo. A receita pode ser ligada a um item do cardápio, e aí o custo vai para as vendas.
+- **Dados:** exemplo, backup em CSV/JSON, importação, trocar PIN, apagar tudo. O JSON (inclui ingredientes e receitas) usa campos simples (vendas: data, slug, opcao, qtd, valor, status, pagamento) para facilitar uma integração futura com um robô de WhatsApp.
 
 **Limite importante:** é um site estático, então os dados ficam só no `localStorage` do navegador de quem usa (nada vai para servidor) e o PIN é proteção básica local, não um login de verdade. Para usar em mais de um aparelho, com login, backup na nuvem e o robô do WhatsApp lançando vendas, é preciso um backend (próxima etapa).
 

@@ -162,12 +162,52 @@ for (const vp of vps) {
   await p.click('[data-p="tudo"]');
   ok(`${T} admin: investimentos com retorno estimado`, /volta em cerca de/.test(await p.locator('#v-invest').innerText()));
   await semEstouro('admin investimentos');
-  // produtos
-  await p.click('.an[data-v="produtos"]');
-  await p.locator('[data-c]').first().fill('30');
-  ok(`${T} admin: custo do produto calcula a sobra por unidade`, /R\$/.test(await p.locator('[data-m]').first().innerText()));
-  await semEstouro('admin produtos');
-  await shot('11-admin-produtos');
+  // ingredientes (cadastro uma vez, preço guardado)
+  await p.click('.an[data-v="ingredientes"]');
+  const ni = await p.locator('#v-ingredientes tbody tr').count();
+  ok(`${T} admin: ingredientes de exemplo carregados`, ni >= 14, `${ni}`);
+  await p.fill('#ig-nome', 'Coco ralado'); await p.fill('#ig-qtd', '100'); await p.selectOption('#ig-un', 'g'); await p.fill('#ig-preco', '4');
+  await p.click('#fing button[type=submit]');
+  ok(`${T} admin: novo ingrediente salvo (embalagem + preço pago)`, (await p.locator('#v-ingredientes tbody tr').count()) === ni + 1 && /Coco ralado/.test(await p.locator('#v-ingredientes').innerText()));
+  await p.fill('#ig-nome', 'leite condensado'); await p.fill('#ig-qtd', '395'); await p.selectOption('#ig-un', 'g'); await p.fill('#ig-preco', '8');
+  await p.click('#fing button[type=submit]');
+  ok(`${T} admin: cadastrar de novo o mesmo ingrediente só atualiza o preço`, (await p.locator('#v-ingredientes tbody tr').count()) === ni + 1 && /R\$\s?8,00/.test(await p.locator('#v-ingredientes tbody tr', { hasText: 'Leite condensado' }).first().innerText()));
+  await semEstouro('admin ingredientes');
+  await shot('11-admin-ingredientes');
+  // receitas
+  await p.click('.an[data-v="receitas"]');
+  const nr0 = await p.locator('#v-receitas tbody tr').count();
+  ok(`${T} admin: receitas de exemplo com margem e destaque`, nr0 >= 4 && /mais lucrativa/.test(await p.locator('#v-receitas').innerText()), `${nr0} receitas`);
+  await semEstouro('admin receitas');
+  await shot('12-admin-receitas');
+  await p.click('#r-nova');
+  await p.fill('#r-nome', 'Brigadeiro teste'); await p.fill('#r-rend', '1'); await p.fill('#r-preco', '100');
+  await p.click('#r-add-it'); await p.selectOption('[data-it="0"]', { label: 'Leite condensado' }); await p.fill('[data-q="0"]', '790');
+  await p.click('#r-add-it'); await p.selectOption('[data-it="1"]', { label: 'Coco ralado' }); await p.fill('[data-q="1"]', '50');
+  await p.click('#r-add-ou'); await p.fill('[data-od="0"]', 'Gás'); await p.fill('[data-ov="0"]', '2');
+  // à mão: leite cond. 790 g × (8,00 ÷ 395) = 16,00 ; coco 50 g × (4,00 ÷ 100) = 2,00 ; gás 2,00 ; custo = 20,00 ; sobra = 100 − 20 = 80,00 ; preço p/ margem 40% = 20 ÷ 0,6 = 33,33
+  const res1 = (await p.locator('#r-res').innerText()).replace(/\s+/g, ' ');
+  console.log(`      conta da receita: 16,00 + 2,00 + 2,00 = 20,00 | tela: ${res1.slice(0, 260)}`);
+  ok(`${T} admin: custo da receita puxa o preço do ingrediente (R$ 20,00 / sobra R$ 80,00 / sugerido R$ 33,33)`, /R\$\s?20,00/.test(res1) && /R\$\s?80,00/.test(res1) && /R\$\s?33,33/.test(res1));
+  await p.click('#r-add-it'); await p.selectOption('[data-it="2"]', '__novo');
+  await p.fill('[data-n="nome"]', 'Essência de baunilha'); await p.fill('[data-n="qtd"]', '30'); await p.selectOption('[data-n="un"]', 'ml'); await p.fill('[data-n="preco"]', '9');
+  await p.click('[data-sn="2"]'); await p.fill('[data-q="2"]', '5');
+  const res2 = (await p.locator('#r-res').innerText()).replace(/\s+/g, ' ');
+  ok(`${T} admin: ingrediente novo criado dentro da receita já fica salvo (5 ml × 0,30 = 1,50 → custo 21,50)`, /R\$\s?21,50/.test(res2) && /R\$\s?78,50/.test(res2));
+  await shot('13-admin-editor-receita');
+  await semEstouro('admin editor de receita');
+  await p.click('#r-salva');
+  await p.waitForSelector('#r-nova');
+  ok(`${T} admin: receita salva aparece na lista`, (await p.locator('#v-receitas tbody tr').count()) === nr0 + 1 && /Brigadeiro teste/.test(await p.locator('#v-receitas').innerText()));
+  await p.click('.an[data-v="ingredientes"]');
+  ok(`${T} admin: essência de baunilha ficou salva em Ingredientes`, /Essência de baunilha/.test(await p.locator('#v-ingredientes').innerText()));
+  // preço do leite condensado sobe R$ 1,00 (de 8 para 9): 790 g × (1 ÷ 395) = +R$ 2,00 por item nas receitas de 790 g
+  await p.locator('[data-np]').evaluateAll((els) => { const i = els.find((e) => e.closest('tr').innerText.includes('Leite condensado')); i.value = '9'; });
+  await p.locator('tr', { hasText: 'Leite condensado' }).first().locator('[data-up]').click();
+  const toastTxt = await p.locator('#toast').innerText();
+  console.log(`      impacto: ${toastTxt}`);
+  ok(`${T} admin: atualizar preço mostra o impacto em R$ nas receitas`, /subiu R\$\s?2,00/.test(toastTxt));
+  ok(`${T} admin: histórico de preço guardado`, await p.locator('details.hist').count() >= 1);
   await p.click('.an[data-v="dados"]');
   await semEstouro('admin dados');
   await p.click('#sair'); await p.fill('#pin', '0000'); await p.click('#gate-form button');

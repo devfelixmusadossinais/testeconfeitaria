@@ -14,7 +14,7 @@
   const ICATS = ['Equipamentos', 'Site e marca', 'Estoque inicial', 'Reforma e estrutura', 'Outros investimentos'];
   const FREQ = { unico: 'Único', semanal: 'Semanal', quinzenal: 'Quinzenal', mensal: 'Mensal' };
   const PAG = ['Pix', 'Dinheiro', 'Cartão', 'Outro'];
-  let D = { pin: null, vendas: [], gastos: [], invest: [], custos: {} };
+  let D = { pin: null, vendas: [], gastos: [], invest: [], custos: {}, ingredientes: [], receitas: [] };
   try { const r = localStorage.getItem(KEY); if (r) D = Object.assign(D, JSON.parse(r)); else { const v1 = JSON.parse(localStorage.getItem('minha-doceria-admin-v1') || 'null'); if (v1 && v1.pin) D.pin = v1.pin; } } catch (e) { /* sem persistência */ }
   const salvar = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { toast('Não foi possível salvar neste navegador.'); } };
   let tt; const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); };
@@ -139,19 +139,18 @@
     const max = r.prods[0].receita;
     return `<div class="bars">${r.prods.slice(0, 6).map((p) => `<div class="bar-row"><span>${esc(p.nome)}</span><div class="tr"><i style="width:${(p.receita / max) * 100}%;background:#2F9A5C"></i></div><b>${brl(p.receita)}<small>${p.qtd} un. · ${Object.entries(p.tam).map(([t, n]) => `${n}× ${esc(t)}`).join(', ')}</small></b></div>`).join('')}</div>`;
   }
-  function custoUnit(slug, i) { return D.custos[`${slug}|${i}`]; }
   function dicas(r) {
     const L = [];
     const cats = Object.entries(r.cats).sort((a, b) => b[1] - a[1]);
     if (cats.length) L.push(`<b>${esc(cats[0][0])}</b> é o que mais pesa: ${brl(cats[0][1])}. Se você economizar <b>R$ 100</b> aqui, o lucro vai de ${brl(r.lucro)} para <b>${brl(r.lucro + 100)}</b>.`);
     // margem por produto, quando há custo cadastrado
     const mg = [];
-    for (const p of CAT) p.opcoes.forEach((o, i) => { const c = custoUnit(p.slug, i); if (c > 0) { const vend = D.vendas.filter((v) => v.status === 'pago' && v.slug === p.slug && v.opcao === o.nome && v.data >= R.from && v.data <= R.to).reduce((a, v) => a + v.qtd, 0); mg.push({ nome: `${p.nome} (${o.nome})`, margem: o.preco - c, preco: o.preco, vend }); } });
+    for (const m of margens()) mg.push(m);
     if (mg.length) {
       const melhor = [...mg].sort((a, b) => b.margem - a.margem)[0], pior = [...mg].filter((m) => m.vend > 0).sort((a, b) => a.margem / a.preco - b.margem / b.preco)[0];
       L.push(`<b>${esc(melhor.nome)}</b> deixa <b>${brl(melhor.margem)}</b> de lucro por unidade. Vender mais 5 dele rende <b>${brl(melhor.margem * 5)}</b> a mais.`);
       if (pior) L.push(`<b>${esc(pior.nome)}</b> deixa só ${brl(pior.margem)} por unidade (${pc((pior.margem / pior.preco) * 100)} do preço). Subir R$ 5 no preço rende <b>${brl(pior.vend * 5)}</b> com as vendas deste período.`);
-    } else L.push('Cadastre o custo dos produtos na aba <b>Produtos</b> para ver quanto cada um deixa de lucro.');
+    } else L.push('Cadastre ingredientes e receitas para ver quanto cada produto deixa de lucro.');
     if (r.pendente) L.push(`Você tem <b>${brl(r.pendente)}</b> em encomendas pendentes. Confirme o pagamento na aba Vendas.`);
     if (r.receita >= 200 && r.margem < 20) L.push(`A margem de ${pc(r.margem)} está baixa. Olhe os maiores gastos ao lado.`);
     return `<ol class="ins">${L.map((t, i) => `<li><span class="n">${i + 1}</span><span>${t}</span></li>`).join('')}</ol>`;
@@ -227,18 +226,144 @@
     $$('[data-del]', el).forEach((b) => b.addEventListener('click', () => { D.invest = D.invest.filter((i) => i.id !== +b.dataset.del); salvar(); toast('Investimento apagado'); vInvest(); }));
   }
 
-  /* ---------- Produtos (custo e margem) ---------- */
-  function vProdutos() {
-    const el = $('#v-produtos'), r = calc(R.from, R.to);
-    const vend = (slug, nome) => r.vs.filter((v) => v.status === 'pago' && v.slug === slug && v.opcao === nome).reduce((a, v) => a + v.qtd, 0);
-    const linhas = CAT.flatMap((p) => p.opcoes.map((o, i) => ({ p, o, i })));
-    el.innerHTML = `<h2>Produtos e margem</h2><p class="sub">Informe quanto custa fazer cada tamanho (ingredientes, embalagem, tempo). O painel mostra quanto sobra por unidade e usa isso nas dicas. Os preços vêm do cardápio.</p>
-      <div class="tw"><table class="tbl"><thead><tr><th>Produto</th><th>Tamanho</th><th class="v">Preço</th><th class="v">Custo (R$)</th><th class="v">Sobra por un.</th><th class="v">Vendidos (período)</th></tr></thead><tbody>${linhas.map(({ p, o, i }) => { const c = custoUnit(p.slug, i); return `<tr><td>${esc(p.nome)}</td><td>${esc(o.nome)}</td><td class="v">${brl(o.preco)}</td><td class="v"><input class="cinput" type="number" min="0" step="0.01" data-c="${p.slug}|${i}" data-preco="${o.preco}" value="${c ?? ''}" placeholder="0,00" aria-label="Custo de ${esc(p.nome)} ${esc(o.nome)}"></td><td class="v" data-m="${p.slug}|${i}">${c > 0 ? `${brl(o.preco - c)} <small>(${pc(((o.preco - c) / o.preco) * 100)})</small>` : '—'}</td><td class="v">${vend(p.slug, o.nome)}</td></tr>`; }).join('')}</tbody></table></div>`;
-    $$('[data-c]', el).forEach((inp) => inp.addEventListener('input', () => {
-      const c = parseFloat(inp.value), k = inp.dataset.c, preco = +inp.dataset.preco, cel = $(`[data-m="${k}"]`, el);
-      if (c > 0) { D.custos[k] = c; cel.innerHTML = `${brl(preco - c)} <small>(${pc(((preco - c) / preco) * 100)})</small>`; } else { delete D.custos[k]; cel.textContent = '—'; }
-      salvar();
-    }));
+  /* ---------- Ingredientes e receitas ---------- */
+  // Modelo de dados (já pensado em tabelas para migrar ao Supabase): ingredientes {id, nome, qtd, un, preco, historico[]}; receitas {id, nome, vinculo, rendimento, preco, itens[{ing, qtd}], outros[{desc, valor}]}.
+  const UNID = { kg: ['g', 1000], g: ['g', 1], L: ['ml', 1000], ml: ['ml', 1], un: ['un', 1] };
+  const rotuloBase = { g: 'g', ml: 'ml', un: 'un.' };
+  const ingPorId = (id) => D.ingredientes.find((i) => i.id === id);
+  const brl4 = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  const porUnidadeTxt = (ing) => { const c = ing.preco / ing.qtd; return ing.un === 'g' ? `${brl(c * 1000)} /kg` : ing.un === 'ml' ? `${brl(c * 1000)} /L` : `${brl(c)} /un.`; };
+  const embalagemTxt = (ing) => (ing.un === 'g' && ing.qtd >= 1000 ? `${(ing.qtd / 1000).toLocaleString('pt-BR')} kg` : ing.un === 'ml' && ing.qtd >= 1000 ? `${(ing.qtd / 1000).toLocaleString('pt-BR')} L` : `${ing.qtd.toLocaleString('pt-BR')} ${rotuloBase[ing.un]}`);
+  function custoReceita(r) {
+    const ing = r.itens.reduce((a, it) => { const g = ingPorId(it.ing); return a + (g && g.qtd > 0 ? (g.preco / g.qtd) * (+it.qtd || 0) : 0); }, 0);
+    const outros = (r.outros || []).reduce((a, o) => a + (+o.valor || 0), 0), total = ing + outros, rend = Math.max(1, +r.rendimento || 1), un = total / rend, preco = +r.preco || 0, margem = preco - un;
+    return { ing, outros, total, un, margem, pct: preco > 0 ? (margem / preco) * 100 : 0 };
+  }
+  function custoUnit(slug, i) { const r = D.receitas.find((x) => x.vinculo === `${slug}|${i}`); return r ? r2(custoReceita(r).un) : D.custos[`${slug}|${i}`]; }
+  function vendidas(r) {
+    if (!r.vinculo) return 0; const [slug, i] = r.vinculo.split('|'), p = CAT.find((c) => c.slug === slug); if (!p || !p.opcoes[+i]) return 0;
+    return D.vendas.filter((v) => v.status === 'pago' && v.slug === slug && v.opcao === p.opcoes[+i].nome && v.data >= R.from && v.data <= R.to).reduce((a, v) => a + v.qtd, 0);
+  }
+  const margens = () => D.receitas.filter((x) => x.preco > 0).map((x) => ({ nome: x.nome, margem: custoReceita(x).margem, preco: +x.preco, vend: vendidas(x) }));
+  const vinculos = () => CAT.flatMap((p) => p.opcoes.map((o, i) => ({ v: `${p.slug}|${i}`, nome: `${p.nome} · ${o.nome}`, preco: o.preco })));
+  const usadoEm = (id) => D.receitas.filter((r) => r.itens.some((it) => it.ing === id));
+
+  /* Ingredientes */
+  function vIngredientes() {
+    const el = $('#v-ingredientes'), lista = [...D.ingredientes].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    el.innerHTML = `<h2>Ingredientes</h2><p class="sub">Cadastre cada ingrediente uma vez: tamanho da embalagem e quanto você pagou. As receitas puxam o custo daqui. Se o preço mudar, atualize aqui e todas as receitas recalculam.</p>
+      <form class="fm" id="fing"><label class="wide">Ingrediente<input id="ig-nome" maxlength="60" placeholder="Ex.: leite condensado" required></label>
+        <label>Embalagem<input id="ig-qtd" type="number" min="0.001" step="any" placeholder="395" required></label>
+        <label>Unidade<select id="ig-un">${Object.keys(UNID).map((u) => `<option value="${u}">${u === 'un' ? 'unidades' : u}</option>`).join('')}</select></label>
+        <label>Preço pago (R$)<input id="ig-preco" type="number" min="0.01" step="0.01" required></label>
+        <label class="full"><button class="btn btn-primary" type="submit">${ico('plus')}Salvar ingrediente</button></label></form>
+      ${lista.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Ingrediente</th><th>Embalagem</th><th class="v">Preço pago</th><th class="v">Custo por kg / L / un.</th><th>Usado em</th><th>Atualizar preço</th><th></th></tr></thead><tbody>${lista.map((g) => { const u = usadoEm(g.id); return `<tr><td>${esc(g.nome)}${g.historico && g.historico.length > 1 ? `<details class="hist"><summary>histórico de preço</summary>${[...g.historico].reverse().map((h) => `<div>${fmtD(h.data)} · ${brl(h.preco)}</div>`).join('')}</details>` : ''}</td><td>${esc(embalagemTxt(g))}</td><td class="v">${brl(g.preco)}</td><td class="v">${porUnidadeTxt(g)}</td><td>${u.length ? u.map((r) => esc(r.nome)).join(', ') : '<small>nenhuma receita</small>'}</td><td><div style="display:flex;gap:6px"><input class="cinput" type="number" min="0.01" step="0.01" data-np="${g.id}" value="${g.preco}" aria-label="Novo preço de ${esc(g.nome)}"><button type="button" class="btn btn-ghost btn-sm" data-up="${g.id}">Atualizar</button></div></td><td><button type="button" class="del" data-del="${g.id}" aria-label="Apagar ingrediente">${ico('trash')}</button></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="vazio-a card2"><p>Nenhum ingrediente ainda. Cadastre aqui ou direto na receita.</p></div>'}`;
+    $('#fing').addEventListener('submit', (e) => {
+      e.preventDefault(); const nome = $('#ig-nome').value.trim(), q = parseFloat($('#ig-qtd').value), preco = parseFloat($('#ig-preco').value), [base, f] = UNID[$('#ig-un').value];
+      if (!nome || !(q > 0) || !(preco > 0)) return;
+      const ex = D.ingredientes.find((g) => g.nome.toLowerCase() === nome.toLowerCase());
+      if (ex) { mudaPreco(ex, preco, q * f, base); toast(`Já existia: atualizei ${ex.nome}`); } else { D.ingredientes.push({ id: novoId(), nome, qtd: q * f, un: base, preco: r2(preco), historico: [{ data: HOJE(), preco: r2(preco) }] }); salvar(); toast('Ingrediente salvo'); }
+      vIngredientes();
+    });
+    $$('[data-up]', el).forEach((b) => b.addEventListener('click', () => { const g = ingPorId(+b.dataset.up), v = parseFloat($(`[data-np="${g.id}"]`, el).value); if (!(v > 0) || v === g.preco) return; mudaPreco(g, v); vIngredientes(); }));
+    $$('[data-del]', el).forEach((b) => b.addEventListener('click', () => { const g = ingPorId(+b.dataset.del), u = usadoEm(g.id); if (u.length) { toast(`Usado em ${u.length} receita(s). Tire dela antes de apagar.`); return; } D.ingredientes = D.ingredientes.filter((x) => x.id !== g.id); salvar(); toast('Ingrediente apagado'); vIngredientes(); }));
+  }
+  // Muda o preço guardando histórico e mostra o impacto, em reais, nas receitas que usam o ingrediente.
+  function mudaPreco(g, preco, qtd, base) {
+    const u = usadoEm(g.id), antes = u.map((r) => custoReceita(r).un);
+    g.preco = r2(preco); if (qtd) { g.qtd = qtd; g.un = base || g.un; }
+    (g.historico = g.historico || []).push({ data: HOJE(), preco: g.preco }); salvar();
+    const imp = u.map((r, i) => ({ r, d: custoReceita(r).un - antes[i] })).filter((x) => Math.abs(x.d) >= 0.005).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
+    toast(imp ? `${g.nome} agora ${brl(g.preco)}. ${imp.r.nome}: custo por item ${imp.d > 0 ? 'subiu' : 'caiu'} ${brl(Math.abs(imp.d))}.` : `${g.nome} agora ${brl(g.preco)}.`);
+  }
+
+  /* Receitas */
+  let ed = null; // rascunho em edição
+  const novaReceita = () => ({ id: null, nome: '', vinculo: '', rendimento: 1, preco: 0, itens: [], outros: [], alvo: 40 });
+  function vReceitas() {
+    const el = $('#v-receitas'); if (ed) return editor(el);
+    const lista = D.receitas.map((x) => ({ x, c: custoReceita(x), vend: vendidas(x) })).sort((a, b) => b.c.margem - a.c.margem);
+    const pesos = {}; let ponderado = false;
+    for (const { x, vend } of lista) { const rend = Math.max(1, +x.rendimento || 1), mult = vend > 0 ? (ponderado = true, vend) : 0; for (const it of x.itens) { const g = ingPorId(it.ing); if (g) pesos[g.nome] = (pesos[g.nome] || 0) + (g.preco / g.qtd) * it.qtd / rend * mult; } }
+    if (!ponderado) { for (const k in pesos) delete pesos[k]; for (const { x } of lista) { const rend = Math.max(1, +x.rendimento || 1); for (const it of x.itens) { const g = ingPorId(it.ing); if (g) pesos[g.nome] = (pesos[g.nome] || 0) + (g.preco / g.qtd) * it.qtd / rend; } } }
+    const topIng = Object.entries(pesos).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    el.innerHTML = `<h2>Receitas e margem</h2><p class="sub">Monte cada receita com os ingredientes e as quantidades. O custo sai sozinho, e você vê onde ganha mais e onde ganha menos. Os produtos não são fixos: crie quantos quiser.</p>
+      <button type="button" class="btn btn-primary" id="r-nova">${ico('plus')}Adicionar receita</button>
+      ${lista.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Receita</th><th>Item do cardápio</th><th class="v">Custo por item</th><th class="v">Preço de venda</th><th class="v">Sobra por item</th><th class="v">Vendidos (período)</th><th></th></tr></thead><tbody>${lista.map(({ x, c, vend }, i) => { const vc = vinculos().find((v) => v.v === x.vinculo); return `<tr><td><b>${esc(x.nome)}</b>${i === 0 && lista.length > 1 ? ' <span class="pill pago">mais lucrativa</span>' : ''}${i === lista.length - 1 && lista.length > 1 ? ' <span class="pill cancelado">menor sobra</span>' : ''}</td><td>${vc ? esc(vc.nome) : '<small>sem vínculo</small>'}</td><td class="v">${brl(c.un)}</td><td class="v">${x.preco > 0 ? brl(x.preco) : '—'}</td><td class="v">${x.preco > 0 ? `${brl(c.margem)} <small>(${pc(c.pct)})</small>` : '—'}</td><td class="v">${vend}</td><td><button type="button" class="btn btn-ghost btn-sm" data-ed="${x.id}">Editar</button></td></tr>`; }).join('')}</tbody></table></div>
+        <div class="grid2"><div class="card2"><h3>Onde você ganha mais e menos</h3><ol class="ins">${[...lista].filter((l) => l.x.preco > 0).slice(0, 1).map((l) => `<li><span class="n">1</span><span><b>${esc(l.x.nome)}</b> deixa <b>${brl(l.c.margem)}</b> por item vendido. É a que mais rende.</span></li>`).join('')}${[...lista].filter((l) => l.x.preco > 0).slice(-1).filter(() => lista.length > 1).map((l) => `<li><span class="n">2</span><span><b>${esc(l.x.nome)}</b> deixa só <b>${brl(l.c.margem)}</b> por item. Cada R$ 1 que você tirar do custo (ou colocar no preço) vira R$ 1 de sobra.</span></li>`).join('')}</ol></div>
+        <div class="card2"><h3>Ingredientes que mais pesam no custo</h3>${topIng.length ? `<div class="bars">${topIng.map(([n, v]) => `<div class="bar-row"><span>${esc(n)}</span><div class="tr"><i style="width:${(v / topIng[0][1]) * 100}%"></i></div><b>${brl(v)}</b></div>`).join('')}</div><p class="sub" style="margin:12px 0 0">${ponderado ? 'Somado pelas vendas do período, por receita vinculada ao cardápio.' : 'Soma do custo por item de cada receita (sem vendas vinculadas no período).'}</p>` : '<p class="sub">Sem ingredientes nas receitas ainda.</p>'}</div></div>` : '<div class="vazio-a card2">' + ico('cake') + '<p>Nenhuma receita ainda. Clique em “Adicionar receita” para montar a primeira.</p></div>'}`;
+    $('#r-nova').addEventListener('click', () => { ed = novaReceita(); vReceitas(); });
+    $$('[data-ed]', el).forEach((b) => b.addEventListener('click', () => { ed = JSON.parse(JSON.stringify(D.receitas.find((x) => x.id === +b.dataset.ed))); ed.alvo = 40; vReceitas(); }));
+  }
+
+  function editor(el) {
+    const r = ed, novo = !r.id, ings = () => [...D.ingredientes].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    el.innerHTML = `<h2>${novo ? 'Nova receita' : 'Editar receita'}</h2>
+      <div class="fm" id="fr"><label class="wide">Nome da receita<input id="r-nome" maxlength="70" value="${esc(r.nome)}" placeholder="Ex.: Naked cake médio"></label>
+        <label class="wide">Item do cardápio (opcional)<select id="r-vinc"><option value="">Sem vínculo</option>${vinculos().map((v) => `<option value="${v.v}"${r.vinculo === v.v ? ' selected' : ''}>${esc(v.nome)}</option>`).join('')}</select></label>
+        <label>Rende quantos itens vendáveis<input id="r-rend" type="number" min="1" step="1" value="${r.rendimento}"></label>
+        <label>Preço de venda de cada item (R$)<input id="r-preco" type="number" min="0" step="0.01" value="${r.preco || ''}"></label></div>
+      <h2 style="font-size:1.2rem">Ingredientes</h2><div id="r-itens" class="rrows"></div>
+      <button type="button" class="btn btn-ghost btn-sm" id="r-add-it">${ico('plus')}Adicionar ingrediente</button>
+      <h2 style="font-size:1.2rem">Outros custos (embalagem, gás, entrega…)</h2><div id="r-outros" class="rrows"></div>
+      <button type="button" class="btn btn-ghost btn-sm" id="r-add-ou">${ico('plus')}Adicionar custo</button>
+      <div class="card2 resumo-r" id="r-res" style="margin-top:20px"></div>
+      <div class="btn-row"><button type="button" class="btn btn-primary" id="r-salva">${ico('check')}Salvar receita</button><button type="button" class="btn btn-ghost" id="r-cancela">Cancelar</button>${novo ? '' : `<button type="button" class="btn btn-ghost" id="r-dup">Duplicar</button><button type="button" class="btn btn-ghost" id="r-del">Excluir</button>`}</div>`;
+    const linhasIt = () => {
+      const box = $('#r-itens', el);
+      box.innerHTML = r.itens.map((it, i) => { const g = ingPorId(it.ing); return it.novo ? `<div class="rrow novo-ing"><input data-n="nome" placeholder="Nome do ingrediente" maxlength="60" aria-label="Nome do novo ingrediente"><input data-n="qtd" type="number" min="0.001" step="any" placeholder="Embalagem" aria-label="Tamanho da embalagem"><select data-n="un" aria-label="Unidade">${Object.keys(UNID).map((u) => `<option value="${u}">${u === 'un' ? 'unidades' : u}</option>`).join('')}</select><input data-n="preco" type="number" min="0.01" step="0.01" placeholder="Preço pago (R$)" aria-label="Preço pago"><button type="button" class="btn btn-primary btn-sm" data-sn="${i}">Salvar ingrediente</button><button type="button" class="del" data-rm="${i}" aria-label="Remover linha">${ico('x')}</button></div>`
+        : `<div class="rrow"><select data-it="${i}" aria-label="Ingrediente"><option value=""${g ? '' : ' selected'} disabled>Escolha o ingrediente…</option>${ings().map((x) => `<option value="${x.id}"${g && g.id === x.id ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}<option value="__novo">+ Novo ingrediente…</option></select><span class="qq"><input data-q="${i}" type="number" min="0" step="any" value="${it.qtd || ''}" placeholder="0" aria-label="Quantidade"><em>${g ? rotuloBase[g.un] : ''}</em></span><span class="lc" data-lc="${i}">${g ? brl4((g.preco / g.qtd) * (it.qtd || 0)) : '—'}</span><button type="button" class="del" data-rm="${i}" aria-label="Remover ingrediente">${ico('trash')}</button></div>`; }).join('') || '<p class="sub" style="margin:0">Nenhum ingrediente ainda.</p>';
+      $$('[data-it]', box).forEach((s) => s.addEventListener('change', () => { const i = +s.dataset.it; if (s.value === '__novo') { r.itens[i] = { novo: true, qtd: 0 }; } else { r.itens[i].ing = +s.value; } linhasIt(); resumo(); }));
+      $$('[data-q]', box).forEach((inp) => inp.addEventListener('input', () => { const i = +inp.dataset.q; r.itens[i].qtd = parseFloat(inp.value) || 0; const g = ingPorId(r.itens[i].ing); const lc = $(`[data-lc="${i}"]`, box); if (g && lc) lc.textContent = brl4((g.preco / g.qtd) * r.itens[i].qtd); resumo(); }));
+      $$('[data-rm]', box).forEach((b) => b.addEventListener('click', () => { r.itens.splice(+b.dataset.rm, 1); linhasIt(); resumo(); }));
+      $$('[data-sn]', box).forEach((b) => b.addEventListener('click', () => {
+        const row = b.parentElement, nome = $('[data-n="nome"]', row).value.trim(), q = parseFloat($('[data-n="qtd"]', row).value), pr = parseFloat($('[data-n="preco"]', row).value), [base, f] = UNID[$('[data-n="un"]', row).value];
+        if (!nome || !(q > 0) || !(pr > 0)) { toast('Preencha nome, embalagem e preço pago.'); return; }
+        let g = D.ingredientes.find((x) => x.nome.toLowerCase() === nome.toLowerCase());
+        if (g) mudaPreco(g, pr, q * f, base); else { g = { id: novoId(), nome, qtd: q * f, un: base, preco: r2(pr), historico: [{ data: HOJE(), preco: r2(pr) }] }; D.ingredientes.push(g); salvar(); toast('Ingrediente salvo para as próximas receitas'); }
+        r.itens[+b.dataset.sn] = { ing: g.id, qtd: 0 }; linhasIt(); resumo();
+      }));
+    };
+    const linhasOu = () => {
+      const box = $('#r-outros', el);
+      box.innerHTML = r.outros.map((o, i) => `<div class="rrow ou"><input data-od="${i}" maxlength="50" value="${esc(o.desc)}" placeholder="Ex.: caixa" aria-label="Descrição do custo"><span class="qq"><input data-ov="${i}" type="number" min="0" step="0.01" value="${o.valor || ''}" placeholder="0,00" aria-label="Valor"><em>R$</em></span><button type="button" class="del" data-ro="${i}" aria-label="Remover custo">${ico('trash')}</button></div>`).join('') || '<p class="sub" style="margin:0">Nenhum.</p>';
+      $$('[data-od]', box).forEach((inp) => inp.addEventListener('input', () => { r.outros[+inp.dataset.od].desc = inp.value; }));
+      $$('[data-ov]', box).forEach((inp) => inp.addEventListener('input', () => { r.outros[+inp.dataset.ov].valor = parseFloat(inp.value) || 0; resumo(); }));
+      $$('[data-ro]', box).forEach((b) => b.addEventListener('click', () => { r.outros.splice(+b.dataset.ro, 1); linhasOu(); resumo(); }));
+    };
+    function resumo() {
+      const c = custoReceita({ ...r, itens: r.itens.filter((x) => x.ing) }), sug = c.un / (1 - Math.min(90, Math.max(0, r.alvo || 0)) / 100);
+      $('#r-res', el).innerHTML = `<h3>Conta desta receita</h3><div class="sim-out">
+        <div><span>Ingredientes</span><b>${brl(c.ing)}</b></div><div><span>Outros custos</span><b>${brl(c.outros)}</b></div>
+        <div><span>Custo total da receita</span><b>${brl(c.total)}</b></div><div><span>Custo por item vendável</span><b>${brl(c.un)}</b></div>
+        <div><span>Preço de venda</span><b>${r.preco > 0 ? brl(r.preco) : '—'}</b></div><div><span>Sobra por item</span><b style="color:${c.margem >= 0 ? '#2F7A4B' : 'var(--berry-d)'}">${r.preco > 0 ? `${brl(c.margem)} (${pc(c.pct)})` : '—'}</b></div>
+        <div class="big"><span>Preço sugerido para a margem alvo</span><b>${c.un > 0 ? brl(sug) : '—'}</b><span><label for="r-alvo">Margem alvo (%)</label> <input id="r-alvo" type="number" min="0" max="90" step="1" value="${r.alvo}" class="cinput" style="max-width:90px;height:34px"> ${c.un > 0 ? `<button type="button" class="btn btn-ghost btn-sm" id="r-usa" style="margin-left:8px">Usar este preço</button>` : ''}</span></div></div>`;
+      const a = $('#r-alvo', el); if (a) a.addEventListener('input', () => { r.alvo = parseFloat(a.value) || 0; const foco = true; resumo(); const n = $('#r-alvo', el); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+      const u = $('#r-usa', el); if (u) u.addEventListener('click', () => { r.preco = r2(sug); $('#r-preco', el).value = r.preco; resumo(); });
+    }
+    $('#r-nome', el).addEventListener('input', (e) => { r.nome = e.target.value; });
+    $('#r-vinc', el).addEventListener('change', (e) => {
+      r.vinculo = e.target.value; const v = vinculos().find((x) => x.v === r.vinculo);
+      if (v) { if (!r.nome.trim()) { r.nome = v.nome; $('#r-nome', el).value = r.nome; } if (!(r.preco > 0)) { r.preco = v.preco; $('#r-preco', el).value = r.preco; } } resumo();
+    });
+    $('#r-rend', el).addEventListener('input', (e) => { r.rendimento = Math.max(1, parseFloat(e.target.value) || 1); resumo(); });
+    $('#r-preco', el).addEventListener('input', (e) => { r.preco = parseFloat(e.target.value) || 0; resumo(); });
+    $('#r-add-it', el).addEventListener('click', () => { r.itens.push({ ing: 0, qtd: 0 }); linhasIt(); });
+    $('#r-add-ou', el).addEventListener('click', () => { r.outros.push({ desc: '', valor: 0 }); linhasOu(); });
+    $('#r-cancela', el).addEventListener('click', () => { ed = null; vReceitas(); });
+    $('#r-salva', el).addEventListener('click', () => {
+      const itens = r.itens.filter((x) => x.ing && ingPorId(x.ing));
+      if (!r.nome.trim()) { toast('Dê um nome para a receita.'); return; }
+      if (!itens.length && !r.outros.some((o) => o.valor > 0)) { toast('Adicione pelo menos um ingrediente ou custo.'); return; }
+      const outra = r.vinculo && D.receitas.find((x) => x.vinculo === r.vinculo && x.id !== r.id);
+      if (outra) { toast(`O item do cardápio já está ligado à receita “${outra.nome}”.`); return; }
+      const limpo = { id: r.id || novoId(), nome: r.nome.trim(), vinculo: r.vinculo, rendimento: Math.max(1, +r.rendimento || 1), preco: r2(+r.preco || 0), itens: itens.map((x) => ({ ing: x.ing, qtd: +x.qtd || 0 })), outros: r.outros.filter((o) => (o.desc || '').trim() || o.valor > 0).map((o) => ({ desc: (o.desc || '').trim(), valor: +o.valor || 0 })) };
+      const i = D.receitas.findIndex((x) => x.id === limpo.id); if (i >= 0) D.receitas[i] = limpo; else D.receitas.push(limpo);
+      salvar(); ed = null; toast('Receita salva'); vReceitas();
+    });
+    const dup = $('#r-dup', el); if (dup) dup.addEventListener('click', () => { ed = JSON.parse(JSON.stringify(r)); ed.id = null; ed.vinculo = ''; ed.nome = r.nome + ' (cópia)'; vReceitas(); });
+    const del = $('#r-del', el); if (del) { let armado = false; del.addEventListener('click', () => { if (!armado) { armado = true; del.textContent = 'Clique de novo para excluir'; setTimeout(() => { armado = false; del.textContent = 'Excluir'; }, 4000); return; } D.receitas = D.receitas.filter((x) => x.id !== r.id); salvar(); ed = null; toast('Receita excluída'); vReceitas(); }); }
+    linhasIt(); linhasOu(); resumo();
   }
 
   /* ---------- Dados ---------- */
@@ -249,12 +374,12 @@
       <div class="card2"><h3>Backup</h3><p>${D.vendas.length} vendas, ${D.gastos.length} gastos e ${D.invest.length} investimentos neste navegador.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm" id="d-csv">${ico('download')}Vendas CSV</button><button type="button" class="btn btn-ghost btn-sm" id="d-csv2">${ico('download')}Gastos CSV</button><button type="button" class="btn btn-ghost btn-sm" id="d-json">${ico('download')}Tudo (JSON)</button><label class="btn btn-ghost btn-sm" style="cursor:pointer">Importar JSON<input type="file" id="d-imp" accept="application/json" hidden></label></div>
         <p style="font-size:.8rem">O JSON usa campos simples (vendas: data, slug, opcao, qtd, valor, status, pagamento) para facilitar a integração futura com um robô de WhatsApp.</p></div>
       <div class="card2"><h3>Trocar PIN</h3><p>Digite o novo PIN (4 a 8 dígitos).</p><form id="d-pin" style="display:flex;gap:8px"><input id="d-pin-v" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" aria-label="Novo PIN" style="height:42px;border-radius:99px;border:2px solid var(--line);padding:0 14px;flex:1" required><button class="btn btn-ghost btn-sm" type="submit">Salvar</button></form></div>
-      <div class="card2 perigo"><h3>Apagar tudo</h3><p>Remove vendas, gastos, investimentos e custos deste navegador. Não dá para desfazer.</p><button type="button" class="btn btn-ghost" id="d-apaga">Apagar tudo</button></div></div>`;
+      <div class="card2 perigo"><h3>Apagar tudo</h3><p>Remove vendas, gastos, investimentos, ingredientes e receitas deste navegador. Não dá para desfazer.</p><button type="button" class="btn btn-ghost" id="d-apaga">Apagar tudo</button></div></div>`;
     ligaDemo(el);
     const csv = (cab, linhas) => cab.join(';') + '\n' + linhas.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\n');
     $('#d-csv').addEventListener('click', () => baixa('vendas.csv', 'text/csv', csv(['data', 'produto', 'tamanho', 'qtd', 'valor', 'pagamento', 'situacao'], D.vendas.map((v) => [v.data, v.produto, v.opcao, v.qtd, String(v.valor).replace('.', ','), v.pagamento, v.status]))));
     $('#d-csv2').addEventListener('click', () => baixa('gastos.csv', 'text/csv', csv(['data_inicio', 'descricao', 'categoria', 'valor', 'frequencia'], D.gastos.map((g) => [g.data, g.descricao, g.categoria, String(g.valor).replace('.', ','), g.rec || 'unico']))));
-    $('#d-json').addEventListener('click', () => baixa('minha-doceria-financeiro.json', 'application/json', JSON.stringify({ versao: 2, vendas: D.vendas, gastos: D.gastos, invest: D.invest, custos: D.custos }, null, 1)));
+    $('#d-json').addEventListener('click', () => baixa('minha-doceria-financeiro.json', 'application/json', JSON.stringify({ versao: 3, vendas: D.vendas, gastos: D.gastos, invest: D.invest, custos: D.custos, ingredientes: D.ingredientes, receitas: D.receitas }, null, 1)));
     $('#d-imp').addEventListener('change', async (e) => {
       try {
         const o = JSON.parse(await e.target.files[0].text()); let n = 0;
@@ -262,12 +387,15 @@
         for (const g of o.gastos || []) { if (!g.data || !(g.valor > 0)) continue; D.gastos.push({ id: novoId(), data: g.data, descricao: g.descricao || 'Gasto', categoria: g.categoria || 'Outros gastos', valor: +g.valor, rec: g.rec || 'unico' }); n++; }
         for (const i of o.invest || []) { if (!i.data || !(i.valor > 0)) continue; D.invest.push({ id: novoId(), data: i.data, descricao: i.descricao || 'Investimento', categoria: i.categoria || 'Outros investimentos', valor: +i.valor }); n++; }
         Object.assign(D.custos, o.custos || {});
+        const mapa = {};
+        for (const g of o.ingredientes || []) { if (!g.nome || !(g.preco > 0) || !(g.qtd > 0)) continue; const novo = novoId(); mapa[g.id] = novo; D.ingredientes.push({ id: novo, nome: g.nome, qtd: +g.qtd, un: ['g', 'ml', 'un'].includes(g.un) ? g.un : 'g', preco: +g.preco, historico: g.historico || [] }); n++; }
+        for (const r of o.receitas || []) { if (!r.nome) continue; D.receitas.push({ id: novoId(), nome: r.nome, vinculo: r.vinculo || '', rendimento: Math.max(1, +r.rendimento || 1), preco: +r.preco || 0, itens: (r.itens || []).filter((it) => mapa[it.ing]).map((it) => ({ ing: mapa[it.ing], qtd: +it.qtd || 0 })), outros: r.outros || [] }); n++; }
         if (!n) throw 0; salvar(); toast(`${n} lançamentos importados`); vDados();
       } catch (er) { toast('Arquivo inválido'); }
     });
     $('#d-pin').addEventListener('submit', async (e) => { e.preventDefault(); D.pin = await hash($('#d-pin-v').value.trim()); salvar(); toast('PIN atualizado'); e.target.reset(); });
     const ap = $('#d-apaga'); let armado = false;
-    ap.addEventListener('click', () => { if (!armado) { armado = true; ap.textContent = 'Clique de novo para confirmar'; setTimeout(() => { armado = false; ap.textContent = 'Apagar tudo'; }, 4000); return; } D.vendas = []; D.gastos = []; D.invest = []; D.custos = {}; salvar(); toast('Tudo apagado'); vDados(); });
+    ap.addEventListener('click', () => { if (!armado) { armado = true; ap.textContent = 'Clique de novo para confirmar'; setTimeout(() => { armado = false; ap.textContent = 'Apagar tudo'; }, 4000); return; } D.vendas = []; D.gastos = []; D.invest = []; D.custos = {}; D.ingredientes = []; D.receitas = []; ed = null; salvar(); toast('Tudo apagado'); vDados(); });
   }
   function baixa(nome, tipo, txt) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + txt], { type: tipo })); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 
@@ -286,6 +414,14 @@
       }
     }
     CAT.forEach((p) => p.opcoes.forEach((o, i) => { D.custos[`${p.slug}|${i}`] = r2(o.preco * (.34 + ((i * 7 + p.slug.length) % 9) / 100)); }));
+    const ing = (nome, qtd, un, preco) => { const g = { id: novoId(), nome, qtd, un, preco, historico: [{ data: addD(t, -60), preco: r2(preco * .94) }, { data: addD(t, -5), preco }] }; D.ingredientes.push(g); return g.id; };
+    const I = { leite: ing('Leite condensado', 395, 'g', 7.5), creme: ing('Creme de leite', 200, 'g', 3.9), choc: ing('Chocolate em pó 50%', 200, 'g', 12), meio: ing('Chocolate meio amargo', 1000, 'g', 48), farinha: ing('Farinha de trigo', 1000, 'g', 5.5), acucar: ing('Açúcar', 1000, 'g', 4.8), ovos: ing('Ovos', 30, 'un', 21), manteiga: ing('Manteiga', 200, 'g', 14), leiteL: ing('Leite', 1000, 'ml', 5.2), morango: ing('Morango', 500, 'g', 14), fermento: ing('Fermento em pó', 100, 'g', 6), granulado: ing('Granulado', 150, 'g', 6.5), forminhas: ing('Forminhas', 100, 'un', 8), nozes: ing('Nozes', 100, 'g', 11) };
+    const precoCat = (slug, i) => { const p = CAT.find((c) => c.slug === slug); return p && p.opcoes[i] ? p.opcoes[i].preco : 0; };
+    const rec = (nome, slug, i, itens, outros) => { if (!CAT.some((c) => c.slug === slug)) return; D.receitas.push({ id: novoId(), nome, vinculo: `${slug}|${i}`, rendimento: 1, preco: precoCat(slug, i), itens: itens.map(([k, q]) => ({ ing: I[k], qtd: q })), outros }); };
+    rec('Naked cake médio', 'naked-cake-morango', 1, [['farinha', 400], ['acucar', 300], ['ovos', 6], ['manteiga', 150], ['leiteL', 250], ['fermento', 15], ['creme', 400], ['leite', 395], ['morango', 500]], [{ desc: 'Caixa', valor: 3.5 }, { desc: 'Gás', valor: 4 }]);
+    rec('Brigadeiro gourmet (100 un.)', 'brigadeiro-gourmet', 1, [['leite', 790], ['choc', 100], ['manteiga', 40], ['granulado', 150], ['forminhas', 100]], [{ desc: 'Gás', valor: 4 }, { desc: 'Tempo de produção', valor: 20 }]);
+    rec('Brownie (caixa com 6)', 'brownie-caseiro', 1, [['meio', 200], ['acucar', 150], ['ovos', 3], ['manteiga', 120], ['farinha', 100], ['nozes', 100]], [{ desc: 'Caixa', valor: 2.5 }]);
+    rec('Cookies (10 un.)', 'cookies-gotas', 1, [['farinha', 300], ['acucar', 150], ['manteiga', 150], ['ovos', 2], ['meio', 150]], [{ desc: 'Caixa', valor: 2 }]);
     const g = (descricao, categoria, valor, rec, dias) => D.gastos.push({ id: novoId(), data: addD(t, -dias), descricao, categoria, valor, rec });
     g('Ingredientes da semana', 'Ingredientes', 480, 'semanal', 89); g('Embalagens e caixas', 'Embalagens', 150, 'quinzenal', 88); g('Ajudante de cozinha', 'Mão de obra', 450, 'quinzenal', 87);
     g('Aluguel da cozinha', 'Aluguel e contas', 600, 'mensal', 85); g('Gás e energia', 'Gás e energia', 130, 'mensal', 80); g('Anúncios', 'Marketing', 150, 'mensal', 84); g('Motoboy', 'Entrega', 90, 'semanal', 86);
@@ -301,8 +437,8 @@
     barra();
     $$('.av').forEach((s) => { s.hidden = s.id !== 'v-' + atual; });
     $$('.an').forEach((b) => b.classList.toggle('on', b.dataset.v === atual));
-    $('#bar-per').hidden = atual === 'dados' || atual === 'produtos' && false;
-    ({ resumo: vResumo, vendas: vVendas, gastos: vGastos, invest: vInvest, produtos: vProdutos, dados: vDados })[atual]();
+    $('#bar-per').hidden = atual === 'dados' || atual === 'ingredientes';
+    ({ resumo: vResumo, vendas: vVendas, gastos: vGastos, invest: vInvest, ingredientes: vIngredientes, receitas: vReceitas, dados: vDados })[atual]();
   }
   $$('.an').forEach((b) => b.addEventListener('click', () => { atual = b.dataset.v; render(); }));
 })();
