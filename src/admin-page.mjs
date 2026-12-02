@@ -9,7 +9,7 @@ export function adminPage({ loja, VER, spriteSvg, icon, head, logoHtml, produtos
   <form id="gate-form"><label class="sr" for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" autocomplete="off" placeholder="••••" required><button class="btn btn-primary btn-lg" type="submit">${icon('lock')}<span id="gate-btn">Criar PIN e entrar</span></button></form>
   <p class="aviso">Proteção básica, guardada só neste navegador. Não substitui um login de verdade (previsto para a versão com nuvem).</p></div></main>
 <div id="app" hidden>
-  <header class="ah"><div class="wrap ah-in"><a href="/" class="brand" aria-label="Voltar ao site">${logoHtml({ cls: 'logo-sm' })}</a><span class="ah-t">Painel financeiro</span><button type="button" class="btn btn-ghost btn-sm" id="sair">Sair</button></div>
+  <header class="ah"><div class="wrap ah-in"><button type="button" class="brand" id="home-admin" aria-label="Ir para o resumo do painel">${logoHtml({ cls: 'logo-sm' })}</button><span class="ah-t">Painel financeiro</span><a class="btn btn-ghost btn-sm" href="/" target="_blank" rel="noopener">Ver o site</a><button type="button" class="btn btn-ghost btn-sm" id="sair">Sair</button></div>
     <div class="wrap"><nav class="anav" aria-label="Seções">${nav}</nav></div></header>
   <div class="wrap"><div class="bar-per" id="bar-per"></div></div>
   <main class="wrap am">

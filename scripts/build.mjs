@@ -39,7 +39,7 @@ export const head = ({ titulo, desc, url, og, extra = '', noindex = false, css =
 <title>${esc(titulo)}</title>
 <meta name="description" content="${esc(desc)}">
 ${noindex ? '<meta name="robots" content="noindex,nofollow">' : `<link rel="canonical" href="${loja.url_site}${url}">`}
-<meta name="theme-color" content="#FFF6EC">
+<meta name="theme-color" content="#FFFAFB">
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(loja.nome)}">
 <meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${loja.url_site}${url}">
 <meta property="og:image" content="${loja.url_site}${og}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -67,9 +67,10 @@ const header = () => `<header class="site-header"><div class="wrap hd">
 </div>
 <nav class="tabs" aria-label="Categorias"><div class="wrap tabs-in" id="tabs">${secoes().map((s, i) => `<a href="#${s.id}" class="tab${i === 0 ? ' on' : ''}" data-sec="${s.id}">${icon(s.icone)}<span>${esc(s.nome)}</span></a>`).join('')}</div></nav></header>`;
 
-const wave = (cor) => `<svg class="wave" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path fill="${cor}" d="M0 30c80 0 80 26 160 26s80-26 160-26 80 26 160 26 80-26 160-26 80 26 160 26 80-26 160-26 80 26 160 26 80-26 160-26 80 26 160 26V60H0z"/></svg>`;
+const waveD = (() => { let d = 'M0 30c80 0 80 26 160 26'; for (let i = 0; i < 12; i++) d += i % 2 === 0 ? 's80-26 160-26' : 's80 26 160 26'; return d + 'V60H0z'; })();
+const wave = (cor) => `<svg class="wave" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path class="wp" fill="${cor}" d="${waveD}"/></svg>`;
 
-const footer = () => `<footer class="site-footer">${wave('#4A2A1E')}<div class="ft-body"><div class="wrap ft">
+const footer = () => `<footer class="site-footer">${wave('#FFD3DE')}<div class="ft-body"><div class="wrap ft">
   <div>${logoHtml({ cls: 'logo-foot' })}<p>${esc(loja.slogan)}</p></div>
   <div><p class="fh">Atendimento</p><p>${esc(loja.horario_funcionamento)}<br>${esc(loja.cidade)}</p></div>
   <div><p class="fh">Aviso</p><p>${esc(loja.aviso_demo)}</p></div>
@@ -125,19 +126,24 @@ function homeBody(abrir = '') {
     const sub = s.id === 'promocoes' ? 'Ofertas por tempo limitado' : `${itens.length} ${itens.length === 1 ? 'item' : 'itens'}`;
     return `<section class="vitrine" id="${s.id}" data-sec="${s.id}"><div class="wrap"><div class="sec-hd"><span class="sec-ic">${icon(s.icone)}</span><div><h2>${esc(s.nome)}</h2><p>${sub}</p></div></div><div class="grid">${itens.map(card).join('')}</div></div></section>`;
   };
+  const decoHtml = (() => {
+    const b = (x, y, s, d, c1, c2, c3, t, dl) => `<i class="b" style="--x:${x};--y:${y};--s:${s}px;--d:${d};--c1:${c1};--c2:${c2};--c3:${c3};--t:${t}s;--dl:${dl}s"></i>`;
+    const sp = (x, y, d, c, r, t, dl) => `<i class="sp" style="--x:${x};--y:${y};--d:${d};--c1:${c};--r:${r}deg;--t:${t}s;--dl:${dl}s"></i>`;
+    return `<div class="deco" aria-hidden="true">${b('3%', '16%', 58, 18, '#FF8FAA', '#E5456B', '#B92E50', 7, 0)}${b('47%', '9%', 34, 26, '#FFE9A8', '#E8B54A', '#C98F1E', 6, 1)}${b('91%', '64%', 74, 14, '#FF8FAA', '#E5456B', '#B92E50', 8, 2)}${b('9%', '76%', 30, 30, '#FFFFFF', '#FFD3DE', '#F4A6BC', 5, 1.5)}${sp('38%', '70%', 22, '#E5456B', 28, 6, 0)}${sp('60%', '5%', 16, '#E8B54A', -35, 7, 1)}${sp('84%', '14%', 24, '#FFFFFF', 50, 5, 2)}${sp('22%', '8%', 28, '#DDF2E4', -20, 6.5, .5)}</div>`;
+  })();
   const etapas = T.etapas.map((e, i) => `<li class="etapa"><span class="etapa-n">${i + 1}</span><span class="etapa-ic">${icon(e.icone)}</span><b>${esc(e.titulo)}</b><span>${esc(e.texto)}</span></li>`).join('');
   return `
-<section class="hero"><div class="wrap hero-grid">
+<section class="hero">${decoHtml}<div class="wrap hero-grid">
   <div class="hero-copy">${logoHtml({ cls: 'logo-hero', anim: true })}
-    <h1>${esc(T.hero_titulo)}</h1><p class="lead">${esc(T.hero_texto)}</p>
+    <h1>${esc(T.hero_titulo).replace(/\*(.+?)\*/, '<mark>$1</mark>')}</h1><p class="lead">${esc(T.hero_texto)}</p>
     <div class="hero-cta"><a class="btn btn-primary" href="#${secoes()[0].id}">Ver o cardápio${icon('arrow')}</a><a class="btn btn-ghost" href="#como">${icon('cart')}Como pedir</a></div>
     <ul class="perks"><li>${icon('pix')}Pix ${ped.desconto_pix_pct}% off</li><li>${icon('truck')}Frete grátis acima de R$ ${ped.frete_gratis_acima}</li><li>${icon('clock')}Encomenda com ${ped.antecedencia_horas}h</li></ul></div>
   <div class="hero-photos">
     <div class="ph ph1">${foto('ia-naked-cake-1', 'Naked cake de morango')}</div><div class="ph ph2">${foto('ia-brigadeiro-1', 'Brigadeiros')}</div><div class="ph ph3">${foto('ia-macarons-1', 'Macarons')}</div>
     <span class="sticker">Feito sob<br>encomenda</span></div>
-</div>${wave('#FFF6EC')}</section>
+</div>${wave('#FFFAFB')}</section>
 ${secoes().map(sec).join('')}
-<section class="como" id="como">${wave('#FFE9EF')}<div class="como-in"><div class="wrap">
+<section class="como" id="como">${wave('#FFEEF3')}<div class="como-in"><div class="wrap">
   <div class="sec-hd center"><div><h2>Como pedir</h2><p>Do cardápio ao WhatsApp em poucos toques</p></div></div>
   <ol class="etapas">${etapas}</ol>
   <div class="mesa"><div><h3>Em dúvida de qual tamanho?</h3><p>Nos itens com selo 3D, escolha o tamanho e toque em “Ver na minha mesa”. A câmera mostra o doce sobre a superfície, em tamanho aproximado.</p><p class="dica">${icon('info')}<span>${esc(T.dica_ar)}</span></p></div>

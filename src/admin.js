@@ -272,40 +272,76 @@
   const vizinho = (p, dir) => { const mesmos = D.produtos.filter((x) => x.categoria === p.categoria), i = mesmos.indexOf(p); return mesmos[i + dir] || null; };
   function troca(a, b) { const i = D.produtos.indexOf(a), j = D.produtos.indexOf(b); D.produtos[i] = b; D.produtos[j] = a; }
 
-  function vProdutos() {
-    const el = $('#v-produtos'); if (pe) return editorProduto(el);
-    const pub = publicado(), grupos = D.categorias.map((c) => ({ c, itens: D.produtos.filter((p) => p.categoria === c) })).filter((g) => g.itens.length);
-    el.innerHTML = `<h2>Produtos do cardápio</h2>
-      <p class="sub">É aqui que o produto nasce: nome, fotos, tamanhos e preços. Depois ele aparece em Vendas e em Receitas (sem dados, esperando você preencher o custo). Arraste para mudar a ordem, esconda o que acabou e clique em Publicar para ver no site.</p>
-      <div class="btn-row" style="margin:0 0 14px"><button type="button" class="btn btn-primary" id="pr-novo">${ico('plus')}Adicionar produto</button><button type="button" class="btn btn-ghost" id="pr-pub">${ico('check')}Publicar no site</button>${pub ? '<a class="btn btn-ghost" href="/" target="_blank" rel="noopener">Abrir o site</a><button type="button" class="btn btn-ghost" id="pr-orig">Voltar ao catálogo original</button>' : '<a class="btn btn-ghost" href="/" target="_blank" rel="noopener">Abrir o site</a>'}</div>
-      <p class="aviso" style="margin-bottom:18px">${ico('info')}<span>${pub ? `O site está mostrando o catálogo editado aqui (publicado em ${new Date(pub.publicadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}). Protótipo: vale só neste navegador. Com o Supabase, o Publicar vai para todos os visitantes.` : 'O site está mostrando o catálogo original. Depois de editar, clique em Publicar. Protótipo: vale só neste navegador.'}</span></p>
-      ${grupos.map((g) => `<h3 class="gh">${esc(g.c)} <small>${g.itens.length}</small></h3><div class="plist" data-cat="${esc(g.c)}">${g.itens.map((p) => { const sr = semReceita(p), ef = p.opcoes.map((o) => pEf(p, o)); return `
+  let modoProd = 'site'; // 'site' = miniatura do site | 'lista'
+  const catIcone = (c) => ({ Bolos: 'cake', 'Ovos de Páscoa': 'egg', Docinhos: 'cookie', 'Tortas e sobremesas': 'pie', Presentes: 'gift' }[c] || 'cake');
+  const achaP = (s) => D.produtos.find((p) => p.slug === s);
+  function moveParaCategoria(src, cat, antesDe) {
+    D.produtos.splice(D.produtos.indexOf(src), 1); src.categoria = cat;
+    if (antesDe) D.produtos.splice(D.produtos.indexOf(antesDe), 0, src);
+    else { let ult = -1; D.produtos.forEach((p, i) => { if (p.categoria === cat) ult = i; }); if (ult < 0) D.produtos.push(src); else D.produtos.splice(ult + 1, 0, src); }
+    garanteCategoria(cat);
+  }
+  function cardMini(p) {
+    const f = p.fotos && p.fotos[0], ef = p.opcoes.map((o) => pEf(p, o)), sr = semReceita(p), e = esc(p.slug);
+    return `<article class="card mini-card${p.ativo === false ? ' off' : ''}" draggable="true" data-slug="${e}"><div class="card-link" data-edit="${e}" role="button" tabindex="0" aria-label="Editar ${esc(p.nome)}">
+      <div class="card-photo">${f ? `<img class="m1" src="${esc(fotoUrl(f))}" alt="" loading="lazy">` : `<div class="foto-falta"><b>${esc(p.nome)}</b><span>sem foto</span></div>`}${p.promo && p.promo.pct > 0 ? `<span class="badge b-promo">-${p.promo.pct}%</span>` : ''}${p.modelo ? `<span class="badge b3d">${ico('cube')}3D</span>` : ''}${p.ativo === false ? '<span class="oculto-tag">oculto no site</span>' : ''}<div class="mc-tools"><button type="button" class="mt" data-left="${e}" aria-label="Mover ${esc(p.nome)} para antes">${ico('arrowl')}</button><button type="button" class="mt" data-right="${e}" aria-label="Mover ${esc(p.nome)} para depois">${ico('arrow')}</button><button type="button" class="mt txt" data-vis="${e}">${p.ativo === false ? 'Mostrar' : 'Ocultar'}</button><button type="button" class="mt txt pri" data-edit="${e}">Editar</button></div></div>
+      <div class="card-body"><h3>${esc(p.nome)}</h3><div class="card-foot"><div class="price"><small>a partir de</small><b>${brl(Math.min(...ef))}</b></div>${sr.length ? `<span class="pill pendente">${sr.length} sem receita</span>` : ''}</div></div>
+      </div></article>`;
+  }
+  const miniHtml = () => `<div class="miniframe"><div class="mf-bar"><i></i><i></i><i></i><span class="mf-url">minha-doceria.com.br</span></div>
+    <div class="mini"><div class="mf-head"><span class="mf-logo"><b class="w-minha">Minha</b><b class="w-doceria">Doceria</b></span><nav class="mf-tabs" aria-label="Categorias">${D.categorias.map((c) => `<button type="button" class="tab" data-goto="${esc(c)}">${ico(catIcone(c))}<span>${esc(c)}</span></button>`).join('')}</nav><span class="mf-cart">${ico('cart')}Sacola</span></div>
+    ${D.categorias.map((c) => { const it = D.produtos.filter((p) => p.categoria === c); return `<section class="mini-sec" data-sec="${esc(c)}"><div class="sec-hd"><span class="sec-ic">${ico(catIcone(c))}</span><div><h2>${esc(c)}</h2><p>${it.length} ${it.length === 1 ? 'item' : 'itens'}</p></div></div><div class="grid mini-grid" data-catdrop="${esc(c)}">${it.map(cardMini).join('')}<button type="button" class="mini-add" data-addcat="${esc(c)}">${ico('plus')}<span>Novo produto</span></button></div></section>`; }).join('')}</div></div>`;
+  const listaHtml = () => D.categorias.map((c) => ({ c, itens: D.produtos.filter((p) => p.categoria === c) })).filter((g) => g.itens.length).map((g) => `<h3 class="gh">${esc(g.c)} <small>${g.itens.length}</small></h3><div class="plist" data-cat="${esc(g.c)}">${g.itens.map((p) => { const sr = semReceita(p), ef = p.opcoes.map((o) => pEf(p, o)); return `
         <div class="prow${p.ativo === false ? ' off' : ''}" draggable="true" data-slug="${esc(p.slug)}"><span class="grip" aria-hidden="true"></span>
           <div class="pth">${p.fotos && p.fotos[0] ? `<img src="${esc(fotoUrl(p.fotos[0]))}" alt="" loading="lazy">` : '<span>sem foto</span>'}</div>
           <div class="pin"><b>${esc(p.nome)}</b><small>${p.opcoes.length} ${p.opcoes.length === 1 ? 'tamanho' : 'tamanhos'} · a partir de ${brl(Math.min(...ef))}</small>
             <div class="pbadges">${p.ativo === false ? '<span class="pill cancelado">oculto no site</span>' : ''}${p.modelo ? '<span class="pill fixo">3D</span>' : ''}${p.promo && p.promo.pct > 0 ? `<span class="pill unico">-${p.promo.pct}%</span>` : ''}${sr.length ? `<span class="pill pendente">${sr.length} sem receita</span>` : '<span class="pill pago">com receita</span>'}</div></div>
           <div class="pact"><button type="button" class="ib" data-up="${esc(p.slug)}" aria-label="Subir ${esc(p.nome)}">${ico('arrow')}</button><button type="button" class="ib dn" data-down="${esc(p.slug)}" aria-label="Descer ${esc(p.nome)}">${ico('arrow')}</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-vis="${esc(p.slug)}">${p.ativo === false ? 'Mostrar' : 'Ocultar'}</button><button type="button" class="btn btn-ghost btn-sm" data-edit="${esc(p.slug)}">Editar</button></div></div>`; }).join('')}</div>`).join('')}
+            <button type="button" class="btn btn-ghost btn-sm" data-vis="${esc(p.slug)}">${p.ativo === false ? 'Mostrar' : 'Ocultar'}</button><button type="button" class="btn btn-ghost btn-sm" data-edit="${esc(p.slug)}">Editar</button></div></div>`; }).join('')}</div>`).join('');
+
+  function vProdutos() {
+    const el = $('#v-produtos'); if (pe) return editorProduto(el);
+    const pub = publicado();
+    el.innerHTML = `<h2>Produtos do cardápio</h2>
+      <p class="sub">${modoProd === 'site' ? 'É uma miniatura do seu site: clique num produto para editar, arraste para mudar de lugar (até para outra categoria), esconda o que acabou e adicione novos.' : 'Lista dos produtos. Arraste ou use as setas para mudar a ordem.'} Depois clique em Publicar para ver no site.</p>
+      <div class="btn-row" style="margin:0 0 14px"><button type="button" class="btn btn-primary" id="pr-novo">${ico('plus')}Adicionar produto</button><button type="button" class="btn btn-ghost" id="pr-pub">${ico('check')}Publicar no site</button><a class="btn btn-ghost" href="/" target="_blank" rel="noopener">Ver o site</a>${pub ? '<button type="button" class="btn btn-ghost" id="pr-orig">Voltar ao catálogo original</button>' : ''}
+        <span class="modos" role="group" aria-label="Modo de visualização"><button type="button" class="chipa${modoProd === 'site' ? ' on' : ''}" data-modo="site">Cópia do site</button><button type="button" class="chipa${modoProd === 'lista' ? ' on' : ''}" data-modo="lista">Lista</button></span></div>
+      <p class="aviso" style="margin-bottom:18px">${ico('info')}<span>${pub ? `O site está mostrando o catálogo editado aqui (publicado em ${new Date(pub.publicadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}). Protótipo: vale só neste navegador. Com o Supabase, o Publicar vai para todos os visitantes.` : 'O site está mostrando o catálogo original. Depois de editar, clique em Publicar. Protótipo: vale só neste navegador.'}</span></p>
+      ${modoProd === 'site' ? miniHtml() : listaHtml()}
       <div class="card2" style="margin-top:22px"><h3>Categorias</h3><p class="sub" style="margin:0 0 10px">A ordem aqui é a ordem das abas no site.</p>
         <div class="clist">${D.categorias.map((c, i) => { const n = D.produtos.filter((p) => p.categoria === c).length; return `<div class="crow"><b>${esc(c)}</b><small>${n} ${n === 1 ? 'produto' : 'produtos'}</small><span class="pact"><button type="button" class="ib" data-cup="${i}" aria-label="Subir categoria ${esc(c)}">${ico('arrow')}</button><button type="button" class="ib dn" data-cdn="${i}" aria-label="Descer categoria ${esc(c)}">${ico('arrow')}</button>${n ? '' : `<button type="button" class="del" data-crm="${i}" aria-label="Apagar categoria ${esc(c)}">${ico('trash')}</button>`}</span></div>`; }).join('')}</div>
         <form id="fcat" style="display:flex;gap:8px;margin-top:12px"><input id="cat-nome" maxlength="40" placeholder="Nova categoria" aria-label="Nova categoria" style="height:44px;border-radius:99px;border:2px solid var(--line);padding:0 16px;flex:1;min-width:0"><button class="btn btn-ghost btn-sm" type="submit">Adicionar</button></form></div>
       <div class="card2" style="margin-top:16px"><h3>Restaurar</h3><p class="sub" style="margin:0 0 10px">Volta o catálogo do admin para o original do site (apaga os produtos criados aqui). Vendas e receitas continuam.</p><button type="button" class="btn btn-ghost btn-sm" id="pr-rest">Restaurar catálogo original</button></div>`;
+    const stop = (e) => e.stopPropagation();
     $('#pr-novo', el).addEventListener('click', () => { pe = novoProduto(); vProdutos(); });
     $('#pr-pub', el).addEventListener('click', () => { publicar(); vProdutos(); });
+    $$('[data-modo]', el).forEach((b) => b.addEventListener('click', () => { modoProd = b.dataset.modo; vProdutos(); }));
     const og = $('#pr-orig', el); if (og) og.addEventListener('click', () => { localStorage.removeItem(PUB_KEY); toast('O site voltou ao catálogo original.'); vProdutos(); });
-    const achaP = (s) => D.produtos.find((p) => p.slug === s);
-    $$('[data-edit]', el).forEach((b) => b.addEventListener('click', () => { pe = JSON.parse(JSON.stringify(achaP(b.dataset.edit))); vProdutos(); }));
-    $$('[data-vis]', el).forEach((b) => b.addEventListener('click', () => { const p = achaP(b.dataset.vis); p.ativo = p.ativo === false; salvar(); vProdutos(); }));
-    $$('[data-up]', el).forEach((b) => b.addEventListener('click', () => { const p = achaP(b.dataset.up), v = vizinho(p, -1); if (v) { troca(p, v); salvar(); vProdutos(); } }));
-    $$('[data-down]', el).forEach((b) => b.addEventListener('click', () => { const p = achaP(b.dataset.down), v = vizinho(p, 1); if (v) { troca(p, v); salvar(); vProdutos(); } }));
-    // arrastar e soltar dentro da mesma categoria
+    const abre = (s) => { pe = JSON.parse(JSON.stringify(achaP(s))); vProdutos(); };
+    $$('[data-edit]', el).forEach((b) => { b.addEventListener('click', (e) => { e.stopPropagation(); abre(b.dataset.edit); }); if (b.getAttribute('role') === 'button') b.addEventListener('keydown', (e) => { if (e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abre(b.dataset.edit); } }); });
+    $$('[data-vis]', el).forEach((b) => b.addEventListener('click', (e) => { stop(e); const p = achaP(b.dataset.vis); p.ativo = p.ativo === false; salvar(); vProdutos(); }));
+    const passo = (s, dir) => { const p = achaP(s), v = vizinho(p, dir); if (v) { troca(p, v); salvar(); vProdutos(); } };
+    $$('[data-up]', el).forEach((b) => b.addEventListener('click', () => passo(b.dataset.up, -1)));
+    $$('[data-down]', el).forEach((b) => b.addEventListener('click', () => passo(b.dataset.down, 1)));
+    $$('[data-left]', el).forEach((b) => b.addEventListener('click', (e) => { stop(e); passo(b.dataset.left, -1); }));
+    $$('[data-right]', el).forEach((b) => b.addEventListener('click', (e) => { stop(e); passo(b.dataset.right, 1); }));
+    $$('[data-addcat]', el).forEach((b) => b.addEventListener('click', () => { pe = novoProduto(); pe.categoria = b.dataset.addcat; vProdutos(); }));
+    $$('[data-goto]', el).forEach((b) => b.addEventListener('click', () => { const s = $$('.mini-sec', el).find((x) => x.dataset.sec === b.dataset.goto); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+    // arrastar e soltar: na cópia do site também muda de categoria
     let arr = null;
-    $$('.prow', el).forEach((row) => {
+    const livre = (alvo) => arr && alvo !== arr;
+    $$('.mini-card, .prow', el).forEach((row) => {
+      const mini = row.classList.contains('mini-card');
       row.addEventListener('dragstart', (e) => { arr = achaP(row.dataset.slug); row.classList.add('arrastando'); if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', row.dataset.slug); } });
-      row.addEventListener('dragend', () => { row.classList.remove('arrastando'); $$('.prow.alvo', el).forEach((x) => x.classList.remove('alvo')); });
-      row.addEventListener('dragover', (e) => { const alvo = achaP(row.dataset.slug); if (arr && alvo !== arr && alvo.categoria === arr.categoria) { e.preventDefault(); row.classList.add('alvo'); } });
+      row.addEventListener('dragend', () => { row.classList.remove('arrastando'); $$('.alvo', el).forEach((x) => x.classList.remove('alvo')); });
+      row.addEventListener('dragover', (e) => { const alvo = achaP(row.dataset.slug); if (livre(alvo) && (mini || alvo.categoria === arr.categoria)) { e.preventDefault(); row.classList.add('alvo'); } });
       row.addEventListener('dragleave', () => row.classList.remove('alvo'));
-      row.addEventListener('drop', (e) => { e.preventDefault(); const alvo = achaP(row.dataset.slug); if (!arr || alvo === arr || alvo.categoria !== arr.categoria) return; D.produtos.splice(D.produtos.indexOf(arr), 1); D.produtos.splice(D.produtos.indexOf(alvo), 0, arr); arr = null; salvar(); toast('Ordem atualizada'); vProdutos(); });
+      row.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); const alvo = achaP(row.dataset.slug); if (!livre(alvo) || (!mini && alvo.categoria !== arr.categoria)) return; moveParaCategoria(arr, alvo.categoria, alvo); arr = null; salvar(); toast('Ordem atualizada'); vProdutos(); });
+    });
+    $$('[data-catdrop]', el).forEach((g) => {
+      g.addEventListener('dragover', (e) => { if (arr) { e.preventDefault(); g.classList.add('alvo'); } });
+      g.addEventListener('dragleave', (e) => { if (!g.contains(e.relatedTarget)) g.classList.remove('alvo'); });
+      g.addEventListener('drop', (e) => { e.preventDefault(); if (!arr) return; moveParaCategoria(arr, g.dataset.catdrop, null); arr = null; salvar(); toast('Produto movido'); vProdutos(); });
     });
     $$('[data-cup]', el).forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.cup; if (i > 0) { [D.categorias[i - 1], D.categorias[i]] = [D.categorias[i], D.categorias[i - 1]]; salvar(); vProdutos(); } }));
     $$('[data-cdn]', el).forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.cdn; if (i < D.categorias.length - 1) { [D.categorias[i + 1], D.categorias[i]] = [D.categorias[i], D.categorias[i + 1]]; salvar(); vProdutos(); } }));
@@ -319,7 +355,7 @@
 
   function editorProduto(el) {
     const p = pe;
-    el.innerHTML = `<h2>${p.__novo ? 'Novo produto' : 'Editar produto'}</h2>
+    el.innerHTML = `<button type="button" class="btn btn-ghost btn-sm" id="p-voltar" style="margin-top:14px">${ico('arrowl')}Voltar aos produtos</button><h2>${p.__novo ? 'Novo produto' : 'Editar produto'}</h2>
       <div class="fm" id="fp"><label class="wide">Nome do produto<input id="p-nome" maxlength="70" value="${esc(p.nome)}" placeholder="Ex.: Torta de maracujá"></label>
         <label>Categoria<select id="p-cat">${D.categorias.map((c) => `<option${c === p.categoria ? ' selected' : ''}>${esc(c)}</option>`).join('')}<option value="__nova">+ Nova categoria…</option></select></label>
         <label id="p-catn-w" hidden>Nome da nova categoria<input id="p-catn" maxlength="40"></label>
@@ -350,6 +386,7 @@
       bind('on', 'nome', false); bind('os', 'porcoes', true); bind('od', 'd', true); bind('oh', 'h', true); bind('op', 'preco', true);
       $$('[data-orm]', box).forEach((b) => b.addEventListener('click', () => { if (p.opcoes.length < 2) { toast('Deixe pelo menos um tamanho.'); return; } p.opcoes.splice(+b.dataset.orm, 1); opsUI(); }));
     };
+    $('#p-voltar', el).addEventListener('click', () => { pe = null; vProdutos(); });
     $('#p-nome', el).addEventListener('input', (e) => { p.nome = e.target.value; });
     $('#p-desc', el).addEventListener('input', (e) => { p.descricao = e.target.value; });
     $('#p-dest', el).addEventListener('input', (e) => { p.destaque = e.target.value; });
@@ -456,7 +493,7 @@
 
   function editor(el) {
     const r = ed, novo = !r.id, ings = () => [...D.ingredientes].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-    el.innerHTML = `<h2>${novo ? 'Nova receita' : 'Editar receita'}</h2>
+    el.innerHTML = `<button type="button" class="btn btn-ghost btn-sm" id="r-voltar" style="margin-top:14px">${ico('arrowl')}Voltar às receitas</button><h2>${novo ? 'Nova receita' : 'Editar receita'}</h2>
       <div class="fm" id="fr"><label class="wide">Nome da receita<input id="r-nome" maxlength="70" value="${esc(r.nome)}" placeholder="Ex.: Naked cake médio"></label>
         <label class="wide">Item do cardápio (opcional)<select id="r-vinc"><option value="">Sem vínculo</option>${vinculos().map((v) => `<option value="${v.v}"${r.vinculo === v.v ? ' selected' : ''}>${esc(v.nome)}</option>`).join('')}<option value="__novo"${r.vinculo === '__novo' ? ' selected' : ''}>+ Criar como produto novo no cardápio</option></select></label>
         <label class="wide" id="r-catw"${r.vinculo === '__novo' ? '' : ' hidden'}>Categoria do novo produto<select id="r-cat">${D.categorias.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>
@@ -510,6 +547,7 @@
     $('#r-add-it', el).addEventListener('click', () => { r.itens.push({ ing: 0, qtd: 0 }); linhasIt(); });
     $('#r-add-ou', el).addEventListener('click', () => { r.outros.push({ desc: '', valor: 0 }); linhasOu(); });
     $('#r-cancela', el).addEventListener('click', () => { ed = null; vReceitas(); });
+    $('#r-voltar', el).addEventListener('click', () => { ed = null; vReceitas(); });
     $('#r-salva', el).addEventListener('click', () => {
       const itens = r.itens.filter((x) => x.ing && ingPorId(x.ing));
       if (!r.nome.trim()) { toast('Dê um nome para a receita.'); return; }
@@ -609,5 +647,6 @@
     $('#bar-per').hidden = atual === 'dados' || atual === 'ingredientes';
     ({ resumo: vResumo, vendas: vVendas, gastos: vGastos, invest: vInvest, produtos: vProdutos, ingredientes: vIngredientes, receitas: vReceitas, dados: vDados })[atual]();
   }
-  $$('.an').forEach((b) => b.addEventListener('click', () => { atual = b.dataset.v; render(); }));
+  $$('.an').forEach((b) => b.addEventListener('click', () => { if (b.dataset.v === atual) { pe = null; ed = null; } atual = b.dataset.v; render(); }));
+  $('#home-admin').addEventListener('click', () => { pe = null; ed = null; atual = 'resumo'; render(); });
 })();

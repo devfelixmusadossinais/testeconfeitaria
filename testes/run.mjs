@@ -210,7 +210,18 @@ for (const vp of vps) {
   ok(`${T} admin: histórico de preço guardado`, await p.locator('details.hist').count() >= 1);
   // produtos (catálogo estilo CMS)
   await p.click('.an[data-v="produtos"]');
-  ok(`${T} admin/produtos: lista os 18 produtos do cardápio agrupados por categoria`, (await p.locator('#v-produtos .prow').count()) === 18);
+  ok(`${T} admin/produtos: miniatura do site com os 18 produtos e um "novo produto" por categoria`, (await p.locator('#v-produtos .mini-card').count()) === 18 && (await p.locator('#v-produtos .mini-add').count()) === 5 && await p.locator('#v-produtos .mf-tabs').isVisible());
+  await p.click('[data-modo="lista"]');
+  ok(`${T} admin/produtos: o modo lista continua disponível`, (await p.locator('#v-produtos .prow').count()) === 18);
+  await p.click('[data-modo="site"]');
+  ok(`${T} admin: a marca do cabeçalho leva ao resumo do painel (não ao site)`, await p.locator('#home-admin').count() === 1 && await p.locator('.ah a[href="/"]').getAttribute('target') === '_blank');
+  await p.locator('.mini-card[data-slug="naked-cake-morango"] .card-photo').click({ position: { x: 20, y: 20 } });
+  ok(`${T} admin/produtos: clicar no produto da miniatura abre o editor`, /Editar produto/.test(await p.locator('#v-produtos h2').first().innerText()));
+  await p.click('#p-voltar');
+  ok(`${T} admin/produtos: "Voltar aos produtos" sai do produto sem sair do admin`, new URL(p.url()).pathname === '/admin/' && await p.locator('#v-produtos .mini-card').count() === 18);
+  await p.click('[data-addcat="Presentes"]');
+  ok(`${T} admin/produtos: "Novo produto" dentro da categoria já vem nela`, (await p.inputValue('#p-cat')) === 'Presentes');
+  await p.click('#p-voltar');
   await semEstouro('admin produtos');
   await shot('14-admin-produtos');
   await p.click('#pr-novo');
@@ -224,14 +235,15 @@ for (const vp of vps) {
   await semEstouro('admin editor de produto');
   await p.click('#p-salva');
   await p.waitForSelector('#pr-novo');
-  ok(`${T} admin/produtos: produto novo criado (19) e já nasce "sem receita"`, (await p.locator('#v-produtos .prow').count()) === 19 && /2 sem receita/.test(await p.locator('.prow', { hasText: 'Torta de maracujá' }).innerText()));
-  const ordem = async () => p.locator('.plist[data-cat="Tortas e sobremesas"] .prow').evaluateAll((rs) => rs.map((r) => r.dataset.slug));
+  ok(`${T} admin/produtos: produto novo criado (19) e já nasce "sem receita"`, (await p.locator('#v-produtos .mini-card').count()) === 19 && /2 sem receita/.test(await p.locator('.mini-card', { hasText: 'Torta de maracujá' }).innerText()));
+  const ordem = async () => p.locator('.mini-grid[data-catdrop="Tortas e sobremesas"] .mini-card').evaluateAll((rs) => rs.map((r) => r.dataset.slug));
   const o1 = await ordem();
-  await p.locator('.prow[data-slug="torta-de-maracuja"] [data-up]').click();
+  await p.locator('.mini-card[data-slug="torta-de-maracuja"]').hover();
+  await p.locator('.mini-card[data-slug="torta-de-maracuja"] [data-left]').click();
   const o2 = await ordem();
   ok(`${T} admin/produtos: subir um posto muda a ordem`, o1[o1.length - 1] === 'torta-de-maracuja' && o2[o2.length - 2] === 'torta-de-maracuja', `${o1.join(',')} → ${o2.join(',')}`);
   if (vp.nome === 'desktop') {
-    await p.locator('.prow[data-slug="torta-de-maracuja"]').dragTo(p.locator('.prow[data-slug="brownie-caseiro"]'));
+    await p.locator('.mini-card[data-slug="torta-de-maracuja"]').dragTo(p.locator('.mini-card[data-slug="brownie-caseiro"]'));
     const o3 = await ordem();
     ok(`${T} admin/produtos: arrastar e soltar reordena`, o3.indexOf('torta-de-maracuja') < o3.indexOf('brownie-caseiro'), o3.join(','));
   }
@@ -249,12 +261,13 @@ for (const vp of vps) {
   await p.click('#r-add-it'); await p.selectOption('[data-it="0"]', { label: 'Leite condensado' }); await p.fill('[data-q="0"]', '395');
   await p.click('#r-salva'); await p.waitForSelector('#r-nova');
   await p.click('.an[data-v="produtos"]');
-  ok(`${T} admin: receita criada gera o produto em Produtos`, /Pavê de teste/.test(await p.locator('#v-produtos').innerText()) && /com receita/.test(await p.locator('.prow', { hasText: 'Pavê de teste' }).innerText()));
+  ok(`${T} admin: receita criada gera o produto em Produtos`, /Pavê de teste/.test(await p.locator('#v-produtos').innerText()) && !/sem receita/.test(await p.locator('.mini-card', { hasText: 'Pavê de teste' }).innerText()));
   await p.click('.an[data-v="vendas"]');
   ok(`${T} admin: ... e em Vendas`, (await p.locator('#v-prod option').allInnerTexts()).includes('Pavê de teste'));
   await p.click('.an[data-v="produtos"]');
-  await p.locator('.prow[data-slug="torta-de-maracuja"] [data-vis]').click();
-  ok(`${T} admin/produtos: ocultar marca o item e tira de Vendas`, /oculto no site/.test(await p.locator('.prow[data-slug="torta-de-maracuja"]').innerText()));
+  await p.locator('.mini-card[data-slug="torta-de-maracuja"]').hover();
+  await p.locator('.mini-card[data-slug="torta-de-maracuja"] [data-vis]').click();
+  ok(`${T} admin/produtos: ocultar marca o item e tira de Vendas`, /oculto no site/.test(await p.locator('.mini-card[data-slug="torta-de-maracuja"]').innerText()));
   await p.click('.an[data-v="vendas"]');
   ok(`${T} admin/vendas: produto oculto não aparece na lista de venda`, !(await p.locator('#v-prod option').allInnerTexts()).includes('Torta de maracujá'));
   await p.click('.an[data-v="produtos"]');

@@ -225,7 +225,7 @@
     $('#m-add').addEventListener('click', () => {
       addItem(p.slug, M.op, M.qty, $('#m-recado').value.trim());
       M.extras.forEach((id) => addComp(id));
-      voa($('#m-add')); fechaModal(); toast('Adicionado à sacola'); setTimeout(abreCarrinho, 800);
+      confete($('#m-add')); voa($('#m-add')); fechaModal(); toast('Adicionado à sacola'); setTimeout(abreCarrinho, 800);
     });
     if (p.modelo) {
       $('#btn-3d').addEventListener('click', () => { M.viewerAberto ? fecha3d() : abre3d(); });
@@ -352,7 +352,7 @@
     $$('.card-link').forEach((a) => a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); abreProduto(a.dataset.open); }));
   }
   $$('a[data-open]:not(.card-link)').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); abreProduto(a.dataset.open); }));
-  const nf = $('#news-form'); if (nf) nf.addEventListener('submit', (e) => { e.preventDefault(); toast('Cadastro de exemplo: nada foi enviado.'); nf.reset(); });
+  const nf = $('#news-form'); if (nf) nf.addEventListener('submit', (e) => { e.preventDefault(); confete(nf.querySelector('button')); toast('Cadastro de exemplo: nada foi enviado.'); nf.reset(); });
   if (!$('.vitrine')) { const q = $('#q'); if (q) q.closest('form').addEventListener('submit', (e) => e.preventDefault()); }
 
   /* ---------- calibrar ---------- */
@@ -411,6 +411,35 @@
     const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
     el.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 80}px) scale(1.25)`, opacity: 1, offset: .5 }, { transform: `translate(${dx}px,${dy}px) scale(.35)`, opacity: .25 }], { duration: 700, easing: 'cubic-bezier(.4,0,.3,1)' }).onfinish = () => el.remove();
   }
+
+
+  /* ---------- design: inclinação dos cards, parallax do hero e confete ---------- */
+  function confete(el) {
+    if (reduce || !el) return;
+    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, cores = ['#E5456B', '#E8B54A', '#FFD3DE', '#CF3A5D', '#FFFFFF'];
+    for (let i = 0; i < 16; i++) {
+      const d = document.createElement('i'); d.className = 'conf'; d.style.cssText = `left:${cx}px;top:${cy}px;background:${cores[i % 5]}`; document.body.appendChild(d);
+      const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 100;
+      d.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * v}px,${Math.sin(a) * v + 50}px) rotate(${Math.random() * 540}deg)`, opacity: 0 }], { duration: 700 + Math.random() * 500, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => d.remove();
+    }
+  }
+  if (!reduce && matchMedia('(hover:hover) and (pointer:fine)').matches) {
+    document.addEventListener('pointermove', (e) => {
+      const t = e.target; if (!t.closest) return;
+      const c = t.closest('.card-link');
+      if (c) { const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; c.style.setProperty('--ry', ((x - .5) * 10).toFixed(2) + 'deg'); c.style.setProperty('--rx', ((.5 - y) * 8).toFixed(2) + 'deg'); c.style.setProperty('--mx', (x * 100).toFixed(1) + '%'); c.style.setProperty('--my', (y * 100).toFixed(1) + '%'); }
+      const h = t.closest('.hero');
+      if (h) { const r = h.getBoundingClientRect(); h.style.setProperty('--px', (((e.clientX - r.left) / r.width - .5) * 2).toFixed(3)); h.style.setProperty('--py', (((e.clientY - r.top) / r.height - .5) * 2).toFixed(3)); }
+    }, { passive: true });
+    document.addEventListener('pointerout', (e) => {
+      const t = e.target; if (!t.closest) return;
+      const c = t.closest('.card-link'); if (c && !c.contains(e.relatedTarget)) { c.style.setProperty('--rx', '0deg'); c.style.setProperty('--ry', '0deg'); }
+      const h = t.closest('.hero'); if (h && !h.contains(e.relatedTarget)) { h.style.setProperty('--px', 0); h.style.setProperty('--py', 0); }
+    });
+  }
+  const heroEl = $('.hero');
+  if (heroEl && 'IntersectionObserver' in window) new IntersectionObserver((es) => es.forEach((e) => heroEl.classList.toggle('fora', !e.isIntersecting))).observe(heroEl);
+  if (heroEl && !reduce) { let raf = 0; addEventListener('scroll', () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; heroEl.style.setProperty('--sy', Math.min(scrollY, 900)); }); }, { passive: true }); }
 
   atualizaTopo();
   const abrir = document.body.dataset.open;
