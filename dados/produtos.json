@@ -1,0 +1,124 @@
+{
+  "categorias": ["Bolos", "Ovos de Páscoa", "Docinhos", "Tortas", "Presentes"],
+  "produtos": [
+    {
+      "slug": "naked-cake-morango", "nome": "Naked cake de morango", "categoria": "Bolos", "destaque": "Mais pedido",
+      "descricao": "Massa branca fofinha, creme de baunilha e morangos frescos por cima. Montado na hora da sua encomenda.",
+      "fotos": [ { "src": "render-bolo-frente", "alt": "Naked cake de morango, vista frontal", "render": true }, { "src": "render-bolo-45", "alt": "Naked cake de morango, vista em 45 graus", "render": true } ],
+      "modelo3d": { "arquivo": "/modelos/bolo-naked-cake.glb", "proporcao_corpo": 0.72, "proporcao_altura_corpo": 0.68, "calibrado": false },
+      "opcoes": [
+        { "nome": "Pequeno", "porcoes": 8,  "diametro_cm": 15, "altura_cm": 10, "preco": 129, "ar_escala": 0.21 },
+        { "nome": "Médio",   "porcoes": 15, "diametro_cm": 20, "altura_cm": 12, "preco": 189, "ar_escala": 0.28 },
+        { "nome": "Grande",  "porcoes": 25, "diametro_cm": 25, "altura_cm": 14, "preco": 279, "ar_escala": 0.35 }
+      ],
+      "opcao_padrao": 1,
+      "complementos": ["kit-velas", "cartao-mensagem", "caixa-brigadeiros-25"],
+      "relacionados": ["bolo-no-pote", "torta-limao", "cupcake-baunilha", "brigadeiro-gourmet"]
+    },
+    {
+      "slug": "ovo-colher-gourmet", "nome": "Ovo de colher gourmet", "categoria": "Ovos de Páscoa", "destaque": "Edição limitada",
+      "descricao": "Casca de chocolate meio amargo com medalhão dourado e recheio cremoso para comer de colher.",
+      "fotos": [ { "src": "render-ovo-frente", "alt": "Ovo de colher gourmet, vista frontal", "render": true }, { "src": "render-ovo-45", "alt": "Ovo de colher gourmet, vista em 45 graus", "render": true } ],
+      "modelo3d": { "arquivo": "/modelos/ovo-colher.glb", "proporcao_corpo": 1, "calibrado": false },
+      "opcoes": [
+        { "nome": "350 g", "porcoes": 1, "diametro_cm": 11, "altura_cm": 14, "preco": 89,  "ar_escala": 0.17 },
+        { "nome": "500 g", "porcoes": 2, "diametro_cm": 13, "altura_cm": 16, "preco": 119, "ar_escala": 0.2 },
+        { "nome": "750 g", "porcoes": 4, "diametro_cm": 15, "altura_cm": 19, "preco": 169, "ar_escala": 0.24 }
+      ],
+      "opcao_padrao": 1,
+      "complementos": ["cartao-mensagem", "caixa-brigadeiros-25"],
+      "relacionados": ["brigadeiro-gourmet", "cesta-cafe-manha", "macarons-sortidos", "cookies-gotas"]
+    },
+    {
+      "slug": "brigadeiro-gourmet", "nome": "Brigadeiro gourmet", "categoria": "Docinhos",
+      "descricao": "Chocolate belga e granulado fino, enrolado à mão. Dá para misturar sabores no mesmo pedido.",
+      "fotos": [ { "src": "brigadeiro-1", "alt": "Brigadeiros gourmet" }, { "src": "brigadeiro-2", "alt": "Brigadeiros em forminhas" } ],
+      "opcoes": [
+        { "nome": "50 unidades", "porcoes": 50, "preco": 85 },
+        { "nome": "100 unidades", "porcoes": 100, "preco": 160 },
+        { "nome": "200 unidades", "porcoes": 200, "preco": 300 }
+      ],
+      "opcao_padrao": 1, "unidade_porcao": "docinhos",
+      "complementos": ["cartao-mensagem", "kit-velas"],
+      "relacionados": ["macarons-sortidos", "cookies-gotas", "cupcake-baunilha", "naked-cake-morango"]
+    },
+    {
+      "slug": "cupcake-baunilha", "nome": "Cupcake de baunilha", "categoria": "Bolos",
+      "descricao": "Massa de baunilha, cobertura cremosa e morango no topo. Caixa para presentear.",
+      "fotos": [ { "src": "cupcake-1", "alt": "Cupcakes com cobertura cremosa" }, { "src": "cupcake-2", "alt": "Cupcake com morango" } ],
+      "opcoes": [
+        { "nome": "Caixa com 6", "porcoes": 6, "preco": 48 },
+        { "nome": "Caixa com 12", "porcoes": 12, "preco": 90 }
+      ],
+      "opcao_padrao": 0, "unidade_porcao": "unidades",
+      "complementos": ["cartao-mensagem", "kit-velas"],
+      "relacionados": ["bolo-no-pote", "cookies-gotas", "naked-cake-morango", "macarons-sortidos"]
+    },
+    {
+      "slug": "torta-limao", "nome": "Torta de limão", "categoria": "Tortas",
+      "descricao": "Base crocante, creme cítrico e merengue maçaricado.",
+      "fotos": [ { "src": "torta-limao-1", "alt": "Torta de limão com merengue" }, { "src": "torta-limao-2", "alt": "Fatia de torta de limão" } ],
+      "opcoes": [
+        { "nome": "Fatia", "porcoes": 1, "preco": 14 },
+        { "nome": "Inteira", "porcoes": 8, "diametro_cm": 20, "altura_cm": 5, "preco": 78 }
+      ],
+      "opcao_padrao": 1,
+      "complementos": ["kit-velas", "cartao-mensagem"],
+      "relacionados": ["naked-cake-morango", "bolo-no-pote", "cupcake-baunilha", "cookies-gotas"]
+    },
+    {
+      "slug": "cookies-gotas", "nome": "Cookies com gotas", "categoria": "Docinhos",
+      "descricao": "Crocante por fora, macio por dentro, com gotas de chocolate.",
+      "fotos": [ { "src": "cookies-1", "alt": "Cookies com gotas de chocolate" }, { "src": "cookies-2", "alt": "Pilha de cookies" } ],
+      "opcoes": [
+        { "nome": "4 unidades", "porcoes": 4, "preco": 32 },
+        { "nome": "10 unidades", "porcoes": 10, "preco": 75 }
+      ],
+      "opcao_padrao": 0, "unidade_porcao": "unidades",
+      "complementos": ["cartao-mensagem"],
+      "relacionados": ["brigadeiro-gourmet", "macarons-sortidos", "cupcake-baunilha", "cesta-cafe-manha"]
+    },
+    {
+      "slug": "macarons-sortidos", "nome": "Macarons sortidos", "categoria": "Docinhos",
+      "descricao": "Caixa com sabores da casa, de recheio cremoso.",
+      "fotos": [ { "src": "macarons-1", "alt": "Macarons coloridos" }, { "src": "macarons-2", "alt": "Caixa de macarons" } ],
+      "opcoes": [
+        { "nome": "Caixa com 8", "porcoes": 8, "preco": 64 },
+        { "nome": "Caixa com 16", "porcoes": 16, "preco": 120 }
+      ],
+      "opcao_padrao": 0, "unidade_porcao": "unidades",
+      "complementos": ["cartao-mensagem"],
+      "relacionados": ["brigadeiro-gourmet", "cookies-gotas", "cesta-cafe-manha", "cupcake-baunilha"]
+    },
+    {
+      "slug": "bolo-no-pote", "nome": "Bolo no pote", "categoria": "Tortas",
+      "descricao": "Chocolate com ninho. Prático para festas e lembrancinhas.",
+      "fotos": [ { "src": "bolo-pote-1", "alt": "Bolo no pote de chocolate" }, { "src": "bolo-pote-2", "alt": "Potes de sobremesa" } ],
+      "opcoes": [
+        { "nome": "1 pote", "porcoes": 1, "preco": 16 },
+        { "nome": "Kit com 10", "porcoes": 10, "preco": 150 }
+      ],
+      "opcao_padrao": 0, "unidade_porcao": "potes",
+      "complementos": ["cartao-mensagem"],
+      "relacionados": ["cupcake-baunilha", "torta-limao", "brigadeiro-gourmet", "naked-cake-morango"]
+    },
+    {
+      "slug": "cesta-cafe-manha", "nome": "Cesta de café da manhã", "categoria": "Presentes",
+      "descricao": "Mini bolo, cookies, brigadeiros e cartão personalizado numa caixa de presente.",
+      "fotos": [ { "src": "cesta-1", "alt": "Caixa de presente com doces" }, { "src": "cesta-2", "alt": "Caixa de doces para presente" } ],
+      "opcoes": [
+        { "nome": "Individual", "porcoes": 1, "preco": 139 },
+        { "nome": "Para dois", "porcoes": 2, "preco": 219 }
+      ],
+      "opcao_padrao": 0, "unidade_porcao": "pessoas",
+      "complementos": ["cartao-mensagem", "caixa-brigadeiros-25"],
+      "relacionados": ["macarons-sortidos", "cookies-gotas", "ovo-colher-gourmet", "brigadeiro-gourmet"]
+    }
+  ],
+  "complementos": [
+    { "id": "kit-velas", "nome": "Kit de velas", "descricao": "Velas coloridas, 12 unidades", "preco": 9, "icone": "candle" },
+    { "id": "cartao-mensagem", "nome": "Cartão com mensagem", "descricao": "Escrito à mão, você manda o texto", "preco": 6, "icone": "card" },
+    { "id": "caixa-brigadeiros-25", "nome": "Caixa de brigadeiros", "descricao": "25 unidades, sabores sortidos", "preco": 49, "icone": "gift" }
+  ],
+  "order_bump": { "id": "bump-brigadeiros-25", "titulo": "Adicionar 25 brigadeiros ao pedido", "descricao": "Para a mesa de doces ficar completa.", "preco": 39 }
+}

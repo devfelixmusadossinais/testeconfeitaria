@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doce Ateliê — Confeitaria com cardápio em 3D e realidade aumentada</title>
+<style>
+:root{--cream:#FFF7EE;--paper:#fff;--choco:#4A2A1E;--choco2:#7a5546;--berry:#E5456B;--berry-d:#c42f55;--pink:#FFE1E8;--mint:#DDF2E4;--gold:#E8B54A;--line:#f0e1d2;--r:22px;--shadow:0 10px 30px rgba(74,42,30,.10)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;background:var(--cream);color:var(--choco);line-height:1.45}
+h1,h2,h3,.serif{font-family:Georgia,"Palatino Linotype",serif;font-weight:700;letter-spacing:-.01em}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+img{max-width:100%;display:block}
+.bar{background:var(--choco);color:#ffe9d2;text-align:center;font-size:.85rem;padding:8px 12px}
+header{position:sticky;top:0;z-index:30;background:rgba(255,247,238,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.hd{max-width:1240px;margin:auto;display:flex;align-items:center;gap:18px;padding:12px 20px}
+.logo{font-size:1.5rem;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.logo i{width:34px;height:34px;border-radius:50%;background:var(--berry);display:grid;place-items:center;color:#fff;font-style:normal;font-size:1.1rem}
+.search{flex:1;max-width:460px;position:relative}
+.search input{width:100%;padding:11px 16px 11px 40px;border-radius:99px;border:2px solid var(--line);background:#fff;font:inherit;outline:none}
+.search input:focus{border-color:var(--berry)}
+.search:before{content:"🔍";position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:.9rem}
+.nav{display:flex;gap:6px;margin-left:auto;align-items:center}
+.cartbtn{background:var(--berry);color:#fff;padding:10px 18px;border-radius:99px;font-weight:700;display:flex;gap:8px;align-items:center;transition:.2s}
+.cartbtn:hover{background:var(--berry-d);transform:translateY(-1px)}
+.cartbtn b{background:#fff;color:var(--berry);border-radius:99px;min-width:22px;height:22px;display:grid;place-items:center;font-size:.8rem}
+.hero{max-width:1240px;margin:22px auto 0;padding:0 20px}
+.hero-in{background:linear-gradient(120deg,var(--pink),#fff0d9);border-radius:32px;padding:38px 44px;display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:center;position:relative;overflow:hidden}
+.hero h1{font-size:clamp(1.9rem,4.2vw,3.2rem);line-height:1.08;margin-bottom:12px}
+.hero h1 em{color:var(--berry);font-style:italic}
+.hero p{max-width:480px;color:var(--choco2);margin-bottom:20px}
+.pill{display:inline-flex;gap:8px;align-items:center;background:#fff;border-radius:99px;padding:7px 14px;font-size:.85rem;font-weight:700;margin:0 8px 8px 0;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.btn{display:inline-block;background:var(--choco);color:#fff;padding:13px 26px;border-radius:99px;font-weight:700;transition:.2s}
+.btn:hover{background:#2f180f;transform:translateY(-1px)}
+.btn.berry{background:var(--berry)}.btn.berry:hover{background:var(--berry-d)}
+.btn.ghost{background:#fff;color:var(--choco);border:2px solid var(--choco)}
+.hero-art{display:flex;justify-content:center}
+.hero-art img{width:min(360px,100%);filter:drop-shadow(0 20px 20px rgba(74,42,30,.25));animation:float 5s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-10px)}}
+.chips{max-width:1240px;margin:26px auto 0;padding:0 20px;display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}
+.chip{white-space:nowrap;padding:10px 18px;border-radius:99px;background:#fff;border:2px solid var(--line);font-weight:700;transition:.15s}
+.chip:hover{border-color:var(--berry)}
+.chip.on{background:var(--choco);color:#fff;border-color:var(--choco)}
+.tools{max-width:1240px;margin:22px auto 8px;padding:0 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.tools h2{font-size:1.6rem}
+.tools small{color:var(--choco2)}
+select{font:inherit;padding:9px 14px;border-radius:99px;border:2px solid var(--line);background:#fff;color:var(--choco)}
+.grid{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.card{background:var(--paper);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column;transition:.25s;cursor:pointer;position:relative}
+.card:hover{transform:translateY(-5px);box-shadow:0 18px 38px rgba(74,42,30,.16)}
+.ph{aspect-ratio:1/1;position:relative;background:radial-gradient(circle at 50% 40%,#fff,var(--pink) 130%);display:grid;place-items:center;overflow:hidden}
+.ph img,.ph svg{position:absolute;inset:6%;width:88%;height:88%;object-fit:contain;transition:opacity .35s,transform .5s}
+.ph .b{opacity:0}
+.card:hover .ph .b{opacity:1}.card:hover .ph .a.has2{opacity:0}
+.card:hover .ph .a{transform:scale(1.04)}
+.tag{position:absolute;top:12px;left:12px;z-index:2;background:var(--berry);color:#fff;font-size:.72rem;font-weight:800;padding:5px 10px;border-radius:99px;letter-spacing:.02em}
+.tag.t3d{background:var(--choco)}
+.tag.il{background:#fff;color:var(--choco2);font-weight:600}
+.cb{padding:14px 16px 16px;display:flex;flex-direction:column;gap:4px;flex:1}
+.cb small{color:var(--choco2);font-size:.78rem;text-transform:uppercase;letter-spacing:.08em}
+.cb h3{font-size:1.08rem;line-height:1.2}
+.cb p{font-size:.86rem;color:var(--choco2);flex:1}
+.price{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.price b{font-size:1.15rem}
+.price span{font-size:.8rem;color:var(--choco2)}
+.add{background:var(--choco);color:#fff;width:40px;height:40px;border-radius:50%;font-size:1.3rem;display:grid;place-items:center;transition:.2s}
+.add:hover{background:var(--berry);transform:rotate(90deg)}
+.empty{grid-column:1/-1;text-align:center;padding:50px;color:var(--choco2)}
+.trust{background:#fff;border-block:1px solid var(--line)}
+.trust-in{max-width:1240px;margin:auto;padding:30px 20px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.trust div{display:flex;gap:12px;align-items:flex-start}
+.trust span{font-size:1.8rem}
+.trust b{display:block}.trust small{color:var(--choco2)}
+.how{max-width:1240px;margin:50px auto;padding:0 20px;text-align:center}
+.how h2{font-size:2rem;margin-bottom:24px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.step{background:var(--mint);border-radius:var(--r);padding:26px}
+.step:nth-child(2){background:var(--pink)}.step:nth-child(3){background:#fff0d0}
+.step i{font-style:normal;font-size:2.2rem;display:block;margin-bottom:6px}
+.news{max-width:1240px;margin:0 auto 50px;padding:0 20px}
+.news-in{background:var(--choco);color:#fff;border-radius:32px;padding:38px;display:flex;gap:24px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.news form{display:flex;gap:8px;flex-wrap:wrap}
+.news input{padding:13px 18px;border-radius:99px;border:0;font:inherit;min-width:240px}
+footer{background:#2f180f;color:#d9bfae;padding:34px 20px;font-size:.88rem}
+.ft{max-width:1240px;margin:auto;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.ov{position:fixed;inset:0;background:rgba(47,24,15,.55);z-index:50;opacity:0;pointer-events:none;transition:.25s}
+.ov.on{opacity:1;pointer-events:auto}
+.modal{position:fixed;z-index:60;inset:0;display:grid;place-items:center;padding:16px;pointer-events:none}
+.mbox{background:var(--cream);border-radius:30px;max-width:980px;width:100%;max-height:94vh;overflow:auto;display:grid;grid-template-columns:1.1fr 1fr;transform:translateY(30px) scale(.98);opacity:0;transition:.3s;pointer-events:none;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.modal.on .mbox{transform:none;opacity:1;pointer-events:auto}
+.mv{position:relative;background:radial-gradient(circle at 50% 35%,#fff,var(--pink) 140%);min-height:420px}
+model-viewer{width:100%;height:100%;min-height:420px;--poster-color:transparent;--progress-bar-color:var(--berry)}
+.mv .img3{position:absolute;inset:8%;width:84%;height:84%;object-fit:contain}
+.arbtn{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:var(--berry);color:#fff;padding:12px 22px;border-radius:99px;font-weight:800;box-shadow:0 8px 20px rgba(229,69,107,.45);white-space:nowrap}
+.hint{position:absolute;top:14px;left:14px;background:rgba(255,255,255,.9);padding:6px 12px;border-radius:99px;font-size:.78rem;font-weight:700}
+.mi{padding:30px 28px;display:flex;flex-direction:column;gap:12px}
+.mi h2{font-size:1.8rem;line-height:1.1}
+.x{position:absolute;top:14px;right:14px;z-index:5;width:40px;height:40px;border-radius:50%;background:#fff;font-size:1.2rem;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opt{padding:9px 14px;border-radius:14px;border:2px solid var(--line);background:#fff;text-align:left;font-size:.88rem;transition:.15s}
+.opt b{display:block}.opt.on{border-color:var(--berry);background:var(--pink)}
+.lbl{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--choco2);font-weight:800}
+textarea{width:100%;border:2px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;resize:none;background:#fff}
+.qty{display:inline-flex;align-items:center;border:2px solid var(--line);border-radius:99px;background:#fff}
+.qty button{width:40px;height:40px;font-size:1.2rem}
+.qty span{min-width:28px;text-align:center;font-weight:800}
+.buy{display:flex;gap:10px;align-items:center;margin-top:auto}
+.buy .btn{flex:1;text-align:center}
+.note{font-size:.76rem;color:var(--choco2);background:#fff;border-radius:12px;padding:8px 10px}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--cream);z-index:70;transform:translateX(100%);transition:.3s;display:flex;flex-direction:column;box-shadow:-20px 0 50px rgba(0,0,0,.2)}
+.drawer.on{transform:none}
+.dh{padding:18px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
+.db{flex:1;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:14px}
+.li{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;background:#fff;border-radius:16px;padding:10px}
+.li .th{width:64px;height:64px;border-radius:12px;background:var(--pink);display:grid;place-items:center;overflow:hidden}
+.li .th img,.li .th svg{width:100%;height:100%;object-fit:contain}
+.li small{color:var(--choco2)}
+.li button.rm{color:var(--choco2);font-size:.78rem;text-decoration:underline}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{padding:11px;border-radius:14px;border:2px solid var(--line);background:#fff;font-weight:700}
+.seg button.on{border-color:var(--berry);background:var(--pink)}
+.fld{display:grid;gap:8px}
+.fld input{padding:11px 14px;border-radius:14px;border:2px solid var(--line);font:inherit;background:#fff;width:100%}
+.df{padding:16px 20px;border-top:1px solid var(--line);background:#fff;display:grid;gap:8px}
+.row{display:flex;justify-content:space-between}
+.row.tot{font-size:1.2rem;font-weight:800}
+.wa{background:#1fa855}.wa:hover{background:#168a45}
+.toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,40px);background:var(--choco);color:#fff;padding:12px 20px;border-radius:99px;z-index:90;opacity:0;transition:.3s;font-weight:700}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:1000px){.grid{grid-template-columns:repeat(3,1fr)}.trust-in{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr);gap:12px;padding-inline:12px}.hero-in{grid-template-columns:1fr;padding:26px 22px}.hero-art{order:-1}.hero-art img{width:200px}.search{display:none}.mbox{grid-template-columns:1fr;border-radius:24px}.mv,model-viewer{min-height:340px}.steps{grid-template-columns:1fr}.cartbtn span{display:none}.cb p{display:none}.cb h3{font-size:.95rem}.logo{font-size:1.2rem}}
+</style>
+</head>
+<body>
+<div class="bar">🚚 Entrega no mesmo dia para pedidos até 14h · Pix com 5% off · ✨ Veja o bolo em 3D e coloque na sua mesa com realidade aumentada</div>
+<header><div class="hd">
+  <div class="logo serif"><i>🍰</i>Doce Ateliê</div>
+  <div class="search"><input id="q" placeholder="Buscar bolo, brigadeiro, ovo de colher…" oninput="render()"></div>
+  <div class="nav"><button class="cartbtn" onclick="openCart()">🛍️ <span>Sacola</span> <b id="cnt">0</b></button></div>
+</div></header>
+
+<section class="hero"><div class="hero-in">
+  <div>
+    <span class="pill">✨ Novo: veja em 3D antes de pedir</span>
+    <h1>Bolos que você <em>vê de verdade</em> antes de encomendar</h1>
+    <p>Gire o bolo na tela, confira o tamanho real e coloque em cima da sua mesa pela câmera do celular. Sem surpresa na hora da festa.</p>
+    <a class="btn berry" href="#catalogo">Ver o cardápio</a>
+    <a class="btn ghost" href="#como" style="margin-left:8px">Como funciona</a>
+  </div>
+  <div class="hero-art"><img src="__IMG_bolo_45__" alt="Naked cake de morango"></div>
+</div></section>
+
+<nav class="chips" id="chips"></nav>
+<div class="tools"><div><h2 id="catalogo">Nosso cardápio</h2><small id="res"></small></div>
+  <select id="sort" onchange="render()"><option value="0">Destaques</option><option value="1">Menor preço</option><option value="2">Maior preço</option></select></div>
+<main class="grid" id="grid"></main>
+
+<section class="trust"><div class="trust-in">
+  <div><span>🧁</span><p><b>Feito na hora</b><small>Encomenda com 48h de antecedência</small></p></div>
+  <div><span>💚</span><p><b>Pix com 5% off</b><small>Pagamento na confirmação</small></p></div>
+  <div><span>🛵</span><p><b>Entrega ou retirada</b><small>Escolha dia e horário</small></p></div>
+  <div><span>📱</span><p><b>Pedido no WhatsApp</b><small>Confirmação direta com a confeiteira</small></p></div>
+</div></section>
+
+<section class="how" id="como"><h2>Como funciona o 3D</h2><div class="steps">
+  <div class="step"><i>👆</i><h3>1. Toque no bolo</h3><p>Os produtos com a etiqueta 3D abrem um modelo que você gira com o dedo.</p></div>
+  <div class="step"><i>📏</i><h3>2. Confira o tamanho</h3><p>Em “Ver na minha mesa”, o bolo aparece em tamanho real pela câmera.</p></div>
+  <div class="step"><i>🛍️</i><h3>3. Monte o pedido</h3><p>Escolha tamanho, dia e forma de pagamento. Fechou? Manda no WhatsApp.</p></div>
+</div></section>
+
+<section class="news"><div class="news-in"><div><h2 style="font-size:1.6rem">Ganhe 10% no primeiro bolo 🎂</h2><p style="opacity:.8">Receba as novidades e o cardápio da semana.</p></div>
+<form onsubmit="event.preventDefault();toast('Cadastro de exemplo — nada foi enviado 😉')"><input type="email" placeholder="seu@email.com" required><button class="btn berry">Quero!</button></form></div></section>
+
+<footer><div class="ft"><div><b class="serif" style="font-size:1.2rem;color:#fff">Doce Ateliê</b><br>Site de demonstração · marca fictícia</div><div>Seg–Sáb · 9h às 18h<br>Montes Claros — MG</div><div>Modelos 3D de exemplo. Fotos dos demais itens são ilustrações.</div></div></footer>
+
+<div class="ov" id="ov" onclick="closeAll()"></div>
+<div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+<aside class="drawer" id="drawer">
+  <div class="dh"><h2 class="serif" style="font-size:1.4rem">Sua sacola</h2><button onclick="closeAll()" style="font-size:1.4rem">✕</button></div>
+  <div class="db" id="cartbody"></div>
+  <div class="df" id="cartfoot"></div>
+</aside>
+<div class="toast" id="toast"></div>
+
+<script>__MV__</script>
+<script>
+const IMG={bolo_frente:"__IMG_bolo_frente__",bolo_45:"__IMG_bolo_45__",ovo_frente:"__IMG_ovo_frente__",ovo_45:"__IMG_ovo_45__"};
+const GLB={bolo:"data:model/gltf-binary;base64,__GLB_bolo__",ovo:"data:model/gltf-binary;base64,__GLB_ovo__"};
+const WA="5538999999999"; // número de exemplo
+const brl=n=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+// ilustrações simples para itens sem modelo 3D
+const ill={
+ brig:`<svg viewBox="0 0 200 200"><ellipse cx="100" cy="160" rx="70" ry="12" fill="#00000015"/><g><circle cx="62" cy="118" r="28" fill="#4a2a1e"/><circle cx="138" cy="118" r="28" fill="#4a2a1e"/><circle cx="100" cy="82" r="30" fill="#5b3425"/></g><g fill="#fff" opacity=".9"><circle cx="50" cy="108" r="1.6"/><circle cx="70" cy="126" r="1.6"/><circle cx="126" cy="106" r="1.6"/><circle cx="148" cy="126" r="1.6"/><circle cx="92" cy="70" r="1.6"/><circle cx="110" cy="92" r="1.6"/></g><circle cx="100" cy="82" r="30" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="6"/></svg>`,
+ cup:`<svg viewBox="0 0 200 200"><ellipse cx="100" cy="170" rx="55" ry="9" fill="#00000015"/><path d="M52 104h96l-14 62H66z" fill="#f4a6b8"/><path d="M60 104h80" stroke="#e5456b" stroke-width="3" opacity=".5"/><g fill="#fff6ee"><circle cx="100" cy="92" r="40"/><circle cx="70" cy="100" r="26"/><circle cx="130" cy="100" r="26"/></g><circle cx="100" cy="52" r="14" fill="#e5456b"/><path d="M100 40q8-14 18-12" stroke="#3f7d4d" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+ torta:`<svg viewBox="0 0 200 200"><ellipse cx="100" cy="164" rx="80" ry="12" fill="#00000015"/><ellipse cx="100" cy="130" rx="78" ry="26" fill="#e8b54a"/><path d="M22 130v14c0 14 35 24 78 24s78-10 78-24v-14z" fill="#d79a2c"/><ellipse cx="100" cy="128" rx="64" ry="19" fill="#fff4c4"/><g fill="#e5456b"><circle cx="70" cy="126" r="7"/><circle cx="96" cy="136" r="7"/><circle cx="124" cy="124" r="7"/><circle cx="104" cy="118" r="7"/><circle cx="82" cy="140" r="6"/></g><g fill="#3f7d4d"><path d="M70 120l-3-6 6 2zM124 118l-2-6 6 3z"/></g></svg>`,
+ cookie:`<svg viewBox="0 0 200 200"><ellipse cx="100" cy="164" rx="66" ry="10" fill="#00000015"/><circle cx="100" cy="100" r="62" fill="#d9a05b"/><circle cx="100" cy="100" r="62" fill="none" stroke="#b97d3a" stroke-width="5" opacity=".5"/><g fill="#4a2a1e"><ellipse cx="76" cy="80" rx="11" ry="8"/><ellipse cx="118" cy="72" rx="9" ry="7"/><ellipse cx="128" cy="110" rx="12" ry="8"/><ellipse cx="90" cy="120" rx="10" ry="8"/><ellipse cx="66" cy="112" rx="7" ry="6"/><ellipse cx="108" cy="94" rx="7" ry="5"/></g></svg>`,
+ maca:`<svg viewBox="0 0 200 200"><ellipse cx="100" cy="166" rx="76" ry="9" fill="#00000015"/><g><g transform="translate(30 104)"><ellipse cx="30" cy="30" rx="30" ry="14" fill="#f7b8c8"/><rect x="2" y="26" width="56" height="9" fill="#fff"/><ellipse cx="30" cy="24" rx="30" ry="15" fill="#f7b8c8"/></g><g transform="translate(78 78)"><ellipse cx="30" cy="30" rx="30" ry="14" fill="#b9e3c8"/><rect x="2" y="26" width="56" height="9" fill="#fff"/><ellipse cx="30" cy="24" rx="30" ry="15" fill="#b9e3c8"/></g><g transform="translate(106 112)"><ellipse cx="30" cy="30" rx="30" ry="14" fill="#fbd98c"/><rect x="2" y="26" width="56" height="9" fill="#fff"/><ellipse cx="30" cy="24" rx="30" ry="15" fill="#fbd98c"/></g></g></svg>`,
+ pote:`<svg viewBox="0 0 200 200"><ellipse cx="100" cy="170" rx="58" ry="9" fill="#00000015"/><path d="M54 70h92l-8 98H62z" fill="#fff" stroke="#f0e1d2" stroke-width="3"/><path d="M60 100h80l-4 62H64z" fill="#4a2a1e"/><path d="M58 126h84l-2 22H60z" fill="#fff6ee"/><path d="M64 102h72" stroke="#7a5546" stroke-width="6"/><g fill="#e5456b"><circle cx="86" cy="86" r="8"/><circle cx="114" cy="84" r="8"/></g><rect x="50" y="60" width="100" height="14" rx="7" fill="#e5456b"/></svg>`,
+ kit:`<svg viewBox="0 0 200 200"><ellipse cx="100" cy="170" rx="70" ry="9" fill="#00000015"/><rect x="34" y="88" width="132" height="76" rx="12" fill="#c9783c"/><rect x="34" y="88" width="132" height="22" rx="8" fill="#e5456b"/><rect x="92" y="88" width="16" height="76" fill="#ffe1e8"/><path d="M100 88c-24-34-44-6-22 0zM100 88c24-34 44-6 22 0z" fill="#ffe1e8"/><circle cx="100" cy="86" r="6" fill="#e5456b"/></svg>`
+};
+const P=[
+ {id:"b1",cat:"Bolos",name:"Naked cake de morango",desc:"Massa branca fofinha, creme de baunilha e morangos frescos.",from:129,model:"bolo",scale:.26,tag:"Mais pedido",
+  opts:[{n:"Pequeno",d:"serve 8 · 15 cm",p:129},{n:"Médio",d:"serve 15 · 20 cm",p:189},{n:"Grande",d:"serve 25 · 25 cm",p:279}],img:["bolo_frente","bolo_45"],sizeScale:[.2,.26,.32]},
+ {id:"o1",cat:"Ovos de Páscoa",name:"Ovo de colher gourmet",desc:"Casca de chocolate meio amargo com medalhão dourado e recheio.",from:89,model:"ovo",scale:.2,tag:"Edição limitada",
+  opts:[{n:"350 g",d:"1 pessoa",p:89},{n:"500 g",d:"2 pessoas",p:119},{n:"750 g",d:"3–4 pessoas",p:169}],img:["ovo_frente","ovo_45"],sizeScale:[.17,.2,.24]},
+ {id:"d1",cat:"Docinhos",name:"Brigadeiro gourmet (cento)",desc:"Chocolate belga, granulado fino. Dá pra misturar sabores.",from:160,ill:"brig",opts:[{n:"50 un.",d:"",p:85},{n:"100 un.",d:"",p:160},{n:"200 un.",d:"",p:300}]},
+ {id:"c1",cat:"Bolos",name:"Cupcake de baunilha",desc:"Cobertura cremosa e morango. Caixa com 6.",from:48,ill:"cup",opts:[{n:"Caixa 6",d:"",p:48},{n:"Caixa 12",d:"",p:90}]},
+ {id:"t1",cat:"Tortas",name:"Torta de limão",desc:"Base crocante, creme cítrico e merengue maçaricado.",from:78,ill:"torta",opts:[{n:"Fatia",d:"",p:14},{n:"Inteira 20 cm",d:"",p:78}]},
+ {id:"k1",cat:"Docinhos",name:"Cookie com gotas",desc:"Crocante por fora, macio por dentro. Pacote com 4.",from:32,ill:"cookie",opts:[{n:"4 un.",d:"",p:32},{n:"10 un.",d:"",p:75}]},
+ {id:"m1",cat:"Docinhos",name:"Macarons sortidos",desc:"Caixa com 8 sabores da casa.",from:64,ill:"maca",opts:[{n:"Caixa 8",d:"",p:64},{n:"Caixa 16",d:"",p:120}]},
+ {id:"p1",cat:"Tortas",name:"Bolo no pote",desc:"Chocolate com ninho. Prático para festas e lembrancinhas.",from:16,ill:"pote",opts:[{n:"1 pote",d:"",p:16},{n:"Kit 10",d:"",p:150}]},
+ {id:"g1",cat:"Presentes",name:"Cesta de café da manhã",desc:"Mini bolo, cookies, brigadeiros e cartão personalizado.",from:139,ill:"kit",opts:[{n:"Individual",d:"",p:139},{n:"Para dois",d:"",p:219}]}
+];
+const CATS=["Todos","Bolos","Ovos de Páscoa","Docinhos","Tortas","Presentes","Em 3D ✨"];
+let cat="Todos",cart=JSON.parse(sessionStorage.getItem?"null":"null")||[],mode="entrega",cur=null,sel=0,qty=1;
+function art(p,cls){ if(p.img){const a=`<img class="a has2" src="${IMG[p.img[0]]}" alt="${p.name}">`;const b=`<img class="b" src="${IMG[p.img[1]]}" alt="">`;return a+b} return `<div class="a" style="position:absolute;inset:8%">${ill[p.ill]}</div>`}
+function thumb(p){return p.img?`<img src="${IMG[p.img[0]]}" alt="">`:ill[p.ill]}
+function renderChips(){document.getElementById("chips").innerHTML=CATS.map(c=>`<button class="chip ${c===cat?"on":""}" onclick="cat='${c}';render()">${c}</button>`).join("")}
+function render(){
+ renderChips();
+ const q=document.getElementById("q").value.toLowerCase().trim();
+ let l=P.filter(p=>(cat==="Todos"||(cat==="Em 3D ✨"?!!p.model:p.cat===cat))&&(p.name+p.desc).toLowerCase().includes(q));
+ const s=document.getElementById("sort").value; if(s==="1")l.sort((a,b)=>a.from-b.from); if(s==="2")l.sort((a,b)=>b.from-a.from);
+ document.getElementById("res").textContent=l.length+" produto"+(l.length===1?"":"s");
+ document.getElementById("grid").innerHTML=l.length?l.map(p=>`<article class="card" onclick="openP('${p.id}')">
+  <div class="ph">${p.model?`<span class="tag t3d">3D · AR</span>`:`<span class="tag il">ilustração</span>`}${p.tag&&p.model?`<span class="tag" style="top:auto;bottom:12px;background:var(--gold);color:var(--choco)">${p.tag}</span>`:""}${art(p)}</div>
+  <div class="cb"><small>${p.cat}</small><h3>${p.name}</h3><p>${p.desc}</p>
+  <div class="price"><div><span>a partir de</span><br><b>${brl(p.from)}</b></div><button class="add" aria-label="Escolher" onclick="event.stopPropagation();openP('${p.id}')">+</button></div></div></article>`).join(""):`<div class="empty">Nada por aqui 🥲 Tenta outra busca.</div>`;
+}
+function openP(id){
+ cur=P.find(p=>p.id===id);sel=Math.min(1,cur.opts.length-1);qty=1;drawP();
+ document.getElementById("ov").classList.add("on");document.getElementById("modal").classList.add("on");
+}
+function drawP(){
+ const p=cur,o=p.opts[sel];
+ const left=p.model?`<div class="mv"><span class="hint">👆 arraste para girar</span>
+  <model-viewer id="mvw" src="${GLB[p.model]}" alt="${p.name} em 3D" camera-controls auto-rotate auto-rotate-delay="1500" touch-action="pan-y" shadow-intensity="1.1" shadow-softness=".9" exposure="1.05" environment-image="neutral" ar ar-modes="scene-viewer webxr quick-look" ar-scale="fixed" scale="${p.sizeScale[sel]} ${p.sizeScale[sel]} ${p.sizeScale[sel]}" camera-orbit="-20deg 72deg auto" interaction-prompt="none">
+   <button slot="ar-button" class="arbtn">📱 Ver na minha mesa</button></model-viewer></div>`
+  :`<div class="mv"><div style="position:absolute;inset:12%">${ill[p.ill]}</div></div>`;
+ document.getElementById("mbox").innerHTML=`<button class="x" onclick="closeAll()">✕</button>${left}
+ <div class="mi"><span class="lbl">${p.cat}${p.model?" · modelo 3D":""}</span><h2 class="serif">${p.name}</h2><p style="color:var(--choco2)">${p.desc}</p>
+ <span class="lbl">Tamanho</span><div class="opts">${p.opts.map((x,i)=>`<button class="opt ${i===sel?"on":""}" onclick="sel=${i};drawP()"><b>${x.n}</b>${x.d?x.d+"<br>":""}${brl(x.p)}</button>`).join("")}</div>
+ <span class="lbl">Recado / observação</span><textarea id="obs" rows="2" placeholder="Ex.: escrever “Parabéns, Ana!” no bolo"></textarea>
+ <div class="buy"><div class="qty"><button onclick="qty=Math.max(1,qty-1);upd()">−</button><span id="qv">${qty}</span><button onclick="qty++;upd()">+</button></div><button class="btn berry" id="addb" onclick="addCart()">Adicionar · ${brl(o.p*qty)}</button></div>
+ ${p.model?`<p class="note">📏 O bolo no AR aparece em tamanho aproximado do ${o.n.toLowerCase()} (${o.d||""}). Funciona em celulares Android e iPhone compatíveis.</p>`:`<p class="note">Imagem ilustrativa de demonstração.</p>`}</div>`;
+}
+function upd(){document.getElementById("qv").textContent=qty;document.getElementById("addb").textContent="Adicionar · "+brl(cur.opts[sel].p*qty)}
+function addCart(){const o=cur.opts[sel],obs=document.getElementById("obs").value.trim();cart.push({id:cur.id,name:cur.name,opt:o.n,price:o.p,qty,obs});closeAll();toast("Adicionado à sacola 🛍️");setTimeout(openCart,350);cnt()}
+function cnt(){document.getElementById("cnt").textContent=cart.reduce((a,c)=>a+c.qty,0)}
+function openCart(){drawCart();document.getElementById("modal").classList.remove("on");document.getElementById("ov").classList.add("on");document.getElementById("drawer").classList.add("on")}
+function drawCart(){
+ const b=document.getElementById("cartbody"),f=document.getElementById("cartfoot");
+ if(!cart.length){b.innerHTML=`<div class="empty" style="padding:60px 0">Sua sacola está vazia 🧁<br><br><button class="btn" onclick="closeAll()">Ver cardápio</button></div>`;f.innerHTML="";return}
+ const sub=cart.reduce((a,c)=>a+c.price*c.qty,0),fee=mode==="entrega"?(sub>=150?0:12):0,pix=sub*.05;
+ b.innerHTML=cart.map((c,i)=>{const p=P.find(x=>x.id===c.id);return `<div class="li"><div class="th">${thumb(p)}</div><div><b>${c.name}</b><br><small>${c.opt} × ${c.qty}${c.obs?" · “"+c.obs+"”":""}</small><br><button class="rm" onclick="cart.splice(${i},1);cnt();drawCart()">remover</button></div><b>${brl(c.price*c.qty)}</b></div>`}).join("")+
+ `<div class="fld"><span class="lbl">Como você quer receber?</span><div class="seg"><button class="${mode==="entrega"?"on":""}" onclick="mode='entrega';drawCart()">🛵 Entrega</button><button class="${mode==="retirada"?"on":""}" onclick="mode='retirada';drawCart()">🏪 Retirada</button></div>
+ <input id="nm" placeholder="Seu nome"><input id="dt" type="date" min="${new Date(Date.now()+172800000).toISOString().slice(0,10)}">${mode==="entrega"?`<input id="ad" placeholder="Endereço de entrega">`:""}</div>`;
+ f.innerHTML=`<div class="row"><span>Subtotal</span><span>${brl(sub)}</span></div><div class="row"><span>${mode==="entrega"?"Entrega"+(sub>=150?" (grátis acima de R$ 150)":""):"Retirada"}</span><span>${fee?brl(fee):"grátis"}</span></div><div class="row" style="color:#1c7a3d"><span>Desconto Pix (5%)</span><span>− ${brl(pix)}</span></div><div class="row tot"><span>Total no Pix</span><span>${brl(sub+fee-pix)}</span></div><button class="btn wa" onclick="checkout()" style="text-align:center">Enviar pedido no WhatsApp</button><small style="color:var(--choco2);text-align:center">Demonstração — o número do WhatsApp é de exemplo.</small>`;
+}
+function checkout(){
+ const sub=cart.reduce((a,c)=>a+c.price*c.qty,0),fee=mode==="entrega"?(sub>=150?0:12):0,tot=sub+fee-sub*.05;
+ const g=id=>(document.getElementById(id)||{}).value||"—";
+ const t=`Olá! Quero fazer um pedido:%0A`+cart.map(c=>`• ${c.qty}x ${c.name} (${c.opt})${c.obs?" — "+c.obs:""}`).join("%0A")+`%0A%0A${mode==="entrega"?"Entrega":"Retirada"} em ${g("dt")}${mode==="entrega"?"%0AEndereço: "+g("ad"):""}%0ANome: ${g("nm")}%0ATotal no Pix: ${brl(tot)}`;
+ window.open(`https://wa.me/${WA}?text=${t}`,"_blank");
+}
+function closeAll(){["ov","modal","drawer"].forEach(i=>document.getElementById(i).classList.remove("on"));setTimeout(()=>{if(!document.getElementById("modal").classList.contains("on"))document.getElementById("mbox").innerHTML=""},300)}
+function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),2200)}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAll()});
+render();
+</script>
+</body>
+</html>

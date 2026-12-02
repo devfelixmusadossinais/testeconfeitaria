@@ -1,0 +1,6 @@
+node_modules
+dist
+testes/lighthouse*.json
+PROMPT.md
+Captura de tela*.png
+testes/*.png

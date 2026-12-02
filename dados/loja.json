@@ -1,0 +1,33 @@
+{
+  "nome": "Doce Ateliê",
+  "slogan": "Confeitaria autoral com cardápio em 3D",
+  "aviso_demo": "Doce Ateliê é uma marca fictícia, criada só para demonstração. Qualquer semelhança com confeitarias reais é coincidência.",
+  "url_site": "https://doce-atelie-demo.netlify.app",
+  "whatsapp": "5538999999999",
+  "whatsapp_exemplo": true,
+  "cidade": "Montes Claros — MG",
+  "horario_funcionamento": "Seg a Sáb · 9h às 18h",
+  "pedido": {
+    "antecedencia_horas": 48,
+    "frete_gratis_acima": 150,
+    "taxa_entrega": 12,
+    "desconto_pix_pct": 5,
+    "horarios": ["09:00 – 11:00", "11:00 – 13:00", "13:00 – 15:00", "15:00 – 17:00"]
+  },
+  "textos": {
+    "aviso_topo": "Frete grátis acima de R$ 150",
+    "aviso_topo_2": "Pix com 5% off",
+    "hero_rotulo": "Cardápio em 3D e realidade aumentada",
+    "hero_titulo": "Veja o bolo montado antes de encomendar.",
+    "hero_texto": "Gire o bolo na tela, confira as medidas em centímetros e coloque na sua mesa pela câmera do celular. Menos dúvida na hora da festa.",
+    "dica_ar": "Aproxime-se da mesa, aponte para uma superfície plana e mova o celular devagar por 2 segundos.",
+    "newsletter_titulo": "10% no primeiro bolo",
+    "newsletter_texto": "Receba o cardápio da semana e as datas de encomenda.",
+    "etapas": [
+      { "icone": "search", "titulo": "Escolha", "texto": "Fotos reais e medidas em cm." },
+      { "icone": "cube", "titulo": "Veja em 3D", "texto": "Gire e confira o tamanho." },
+      { "icone": "cart", "titulo": "Encomende", "texto": "Monte a sacola e envie no WhatsApp." },
+      { "icone": "truck", "titulo": "Receba", "texto": "Entrega ou retirada, com data." }
+    ]
+  }
+}
