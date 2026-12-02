@@ -179,9 +179,8 @@
         ${p.modelo ? `<div class="m3d"><button type="button" class="btn btn-ghost" id="btn-3d">${ico('cube')}<span>Ver modelo 3D</span></button><button type="button" class="btn btn-ghost" id="btn-ar">${ico('ar')}<span>Ver na minha mesa</span></button></div>
         ${p.modelo.calibrado ? '' : `<p class="nota-cal">${ico('ruler')}<span>O tamanho no AR é aproximado (escala em ajuste).</span></p>`}${f[0] && f[0].render ? `<p class="nota-cal">${ico('camera')}<span>Imagem gerada a partir do modelo 3D.</span></p>` : ''}` : ''}</div>
       <div class="mright"><span class="tag">${esc(p.categoria)}${p.destaque ? ' · ' + esc(p.destaque) : ''}${p.promo ? ' · ' + esc(p.promo.rotulo) : ''}</span><h2>${esc(p.nome)}</h2><p class="pdesc">${esc(p.descricao)}</p>
-        <span class="lbl">Escolha o tamanho</span>
         <div class="opts" id="opts" role="radiogroup" aria-label="Tamanho">${p.opcoes.map((o, i) => `<button type="button" class="opt${i === M.op ? ' on' : ''}" role="radio" aria-checked="${i === M.op}" data-i="${i}"><b>${esc(o.nome)}</b><small>${[o.d ? `Ø ${o.d} cm` : '', o.h ? `${o.h} cm de altura` : '', o.porcoes ? `serve ${o.porcoes}` : ''].filter(Boolean).join(' · ') || ' '}</small><em>${o.de ? `<s>${brl(o.de)}</s>` : ''}${brl(o.preco)}</em></button>`).join('')}</div>
-        ${p.modelo ? `<button type="button" class="mesa-link" id="mesa-link">${ico('ar')}<span>Em dúvida do tamanho? Veja na sua própria mesa</span></button>` : ''}
+        ${p.opcoes.length > 2 ? `<p class="swipe-dica">${ico('arrow')}<span>arraste para ver os tamanhos</span></p>` : ''}
         ${p.complementos.length ? `<span class="lbl">Deixe ainda melhor (opcional)</span><div class="extras">${p.complementos.map((id) => { const c = comp(id); return c ? `<label class="extra"><input type="checkbox" data-ex="${id}"><span><b>${esc(c.nome)}</b><small>${esc(c.descricao)}</small></span><b>+${brl(c.preco)}</b></label>` : ''; }).join('')}</div>` : ''}
         <label class="lbl" for="m-recado">Recado ou observação</label><textarea id="m-recado" rows="2" placeholder="Ex.: escrever “Parabéns, Ana!”"></textarea>
         <div class="buy"><div class="qty"><button type="button" id="m-minus" aria-label="Diminuir">${ico('minus')}</button><span id="m-qv">1</span><button type="button" id="m-plus" aria-label="Aumentar">${ico('plus')}</button></div><button type="button" class="btn btn-primary" id="m-add">${ico('cart')}<span id="m-add-l"></span></button></div>
@@ -189,19 +188,19 @@
     atualizaProduto();
     $('#m-x').addEventListener('click', () => fechaModal());
     $$('.mthumb').forEach((b) => b.addEventListener('click', () => { M.idx = +b.dataset.i; const x = f[M.idx], im = $('#m-img'); im.src = foto(x, 480); im.srcset = `${foto(x, 480)} 480w, ${foto(x, 960)} 960w`; im.alt = x.alt; im.classList.toggle('is-render', !!x.render); $$('.mthumb').forEach((t) => t.classList.toggle('on', t === b)); fecha3d(); }));
-    $$('#opts .opt').forEach((b) => b.addEventListener('click', () => { M.op = +b.dataset.i; atualizaProduto(); if (M.mv) { M.carregando = montaViewer(); } }));
+    $$('#opts .opt').forEach((b) => b.addEventListener('click', () => { if (arrastou) return; M.op = +b.dataset.i; atualizaProduto(); if (M.mv) { M.carregando = montaViewer(); } }));
+    arrastavel($('#opts'));
     $$('[data-ex]').forEach((c) => c.addEventListener('change', () => { c.checked ? M.extras.add(c.dataset.ex) : M.extras.delete(c.dataset.ex); atualizaProduto(); }));
     $('#m-minus').addEventListener('click', () => { M.qty = Math.max(1, M.qty - 1); atualizaProduto(); });
     $('#m-plus').addEventListener('click', () => { M.qty = Math.min(50, M.qty + 1); atualizaProduto(); });
     $('#m-add').addEventListener('click', () => {
       addItem(p.slug, M.op, M.qty, $('#m-recado').value.trim());
       M.extras.forEach((id) => addComp(id));
-      fechaModal(); toast('Adicionado à sacola'); setTimeout(abreCarrinho, 450);
+      voa($('#m-add')); fechaModal(); toast('Adicionado à sacola'); setTimeout(abreCarrinho, 800);
     });
     if (p.modelo) {
       $('#btn-3d').addEventListener('click', () => { M.viewerAberto ? fecha3d() : abre3d(); });
-      const ar = async () => { await abre3d(); if (!M.mv) return; if (M.mv.canActivateAR) M.mv.activateAR(); else toast('A realidade aumentada funciona no celular (Android ou iPhone compatível).'); };
-      $('#btn-ar').addEventListener('click', ar); $('#mesa-link').addEventListener('click', ar);
+      $('#btn-ar').addEventListener('click', abrePopTamanho);
     }
     if (historico) history.pushState({ m: slug }, '', `/produto/${slug}/`);
     setTimeout(() => $('#m-x').focus(), 60);
@@ -222,6 +221,41 @@
   modal.addEventListener('click', (e) => { if (e.target === modal) fechaModal(); });
   document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (modalAberto) fechaModal(); else if (drawer.classList.contains('on')) fechaCarrinho(); });
   addEventListener('popstate', (e) => { if (e.state && e.state.m) abreProduto(e.state.m, { historico: false }); else if (modalAberto === 'produto') fechaModal({ semHistorico: true }); });
+
+  /* ---------- arrastar para o lado (mouse) ---------- */
+  let arrastou = false;
+  function arrastavel(el) {
+    if (!el) return;
+    let x0 = 0, s0 = 0, down = false;
+    el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; down = true; arrastou = false; x0 = e.clientX; s0 = el.scrollLeft; });
+    addEventListener('pointermove', (e) => { if (!down) return; const dx = e.clientX - x0; if (Math.abs(dx) > 5) { arrastou = true; el.classList.add('arrastando'); } el.scrollLeft = s0 - dx; });
+    addEventListener('pointerup', () => { if (!down) return; down = false; el.classList.remove('arrastando'); setTimeout(() => { arrastou = false; }, 0); });
+  }
+
+  /* ---------- pop-up "Qual tamanho você deseja?" ---------- */
+  function abrePopTamanho() {
+    if (!M || $('.pop')) return;
+    const p = M.p; let esc_ = M.op;
+    const box = $('.mbox');
+    const pop = document.createElement('div'); pop.className = 'pop';
+    pop.innerHTML = `<div class="pop-box" role="dialog" aria-modal="true" aria-labelledby="pop-t"><button type="button" class="icon-btn pop-x" aria-label="Fechar">${ico('x')}</button>
+      <h3 id="pop-t">Qual tamanho você deseja?</h3><p>Escolha para ver o modelo com as medidas e colocar na sua mesa.</p>
+      <div class="pop-opts" role="radiogroup" aria-label="Tamanho">${p.opcoes.map((o, i) => `<button type="button" class="popt${i === esc_ ? ' on' : ''}" role="radio" aria-checked="${i === esc_}" data-i="${i}"><span><b>${esc(o.nome)}</b><small>${[o.d ? `Ø ${o.d} cm` : '', o.h ? `${o.h} cm de altura` : '', o.porcoes ? `serve ${o.porcoes}` : ''].filter(Boolean).join(' · ')}</small></span><em>${o.de ? `<s>${brl(o.de)}</s>` : ''}${brl(o.preco)}</em></button>`).join('')}</div>
+      <button type="button" class="btn btn-primary btn-lg" id="pop-ok">${ico('ar')}Ver na minha mesa</button></div>`;
+    box.appendChild(pop);
+    const fecha = () => pop.remove();
+    $('.pop-x', pop).addEventListener('click', fecha);
+    pop.addEventListener('click', (e) => { if (e.target === pop) fecha(); });
+    $$('.popt', pop).forEach((b) => b.addEventListener('click', () => { esc_ = +b.dataset.i; $$('.popt', pop).forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }); }));
+    $('#pop-ok', pop).addEventListener('click', async () => {
+      const mudou = esc_ !== M.op; M.op = esc_; atualizaProduto(); fecha();
+      if (M.viewerAberto && M.mv && mudou) M.carregando = montaViewer(); else await abre3d();
+      await M.carregando;
+      if (!M || !M.mv) return;
+      if (M.mv.canActivateAR) M.mv.activateAR(); else toast('Pelo computador você vê o modelo e as medidas. No celular, o botão abre a câmera.');
+    });
+    setTimeout(() => $('.popt.on', pop).focus(), 50);
+  }
 
   /* ---------- 3D + AR (carregado só no clique) ---------- */
   function cotasPontos(mv, cfg) {
@@ -326,6 +360,27 @@
     os.addEventListener('change', aplicaOpcao); rg.addEventListener('input', calcula); dm.addEventListener('input', calcula);
     $('#c-copy').addEventListener('click', async () => { const v = $('#c-sug').textContent; try { await navigator.clipboard.writeText(v); toast('Valor copiado: ' + v); } catch (e) { toast('Copie manualmente: ' + v); } });
     addEventListener('resize', ajustaRegua); ajustaRegua(); carregaOpcoes(); monta();
+  }
+
+
+  /* ---------- animações leves (desligadas com prefers-reduced-motion) ---------- */
+  if (!reduce && 'IntersectionObserver' in window) {
+    const alvos = $$('.sec-hd, .card, .etapa, .mesa, .sobre-in > *, .news-in');
+    const vh = innerHeight;
+    const io2 = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io2.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+    alvos.forEach((el, i) => { if (el.getBoundingClientRect().top < vh) return; el.classList.add('rv'); el.style.setProperty('--d', `${(i % 4) * 70}ms`); io2.observe(el); });
+    // segurança: se algo não revelar em 4s (ex.: aba em segundo plano), mostra tudo
+    setTimeout(() => $$('.rv:not(.in)').forEach((el) => el.classList.add('in')), 4000);
+  }
+  function voa(origem) {
+    const alvo = $('#open-cart'); alvo.classList.remove('pulse'); void alvo.offsetWidth; alvo.classList.add('pulse');
+    if (reduce || !origem) return;
+    const a = origem.getBoundingClientRect(), b = alvo.getBoundingClientRect();
+    const el = document.createElement('div'); el.className = 'voa'; el.innerHTML = ico('plus');
+    el.style.left = a.left + a.width / 2 - 15 + 'px'; el.style.top = a.top + a.height / 2 - 15 + 'px';
+    document.body.appendChild(el);
+    const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+    el.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 80}px) scale(1.25)`, opacity: 1, offset: .5 }, { transform: `translate(${dx}px,${dy}px) scale(.35)`, opacity: .25 }], { duration: 700, easing: 'cubic-bezier(.4,0,.3,1)' }).onfinish = () => el.remove();
   }
 
   atualizaTopo();

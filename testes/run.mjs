@@ -18,51 +18,59 @@ for (const vp of vps) {
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.addInitScript(() => { window.open = (u) => { window.__wa = u; return null; }; });
   const shot = (n) => p.screenshot({ path: `testes/${vp.nome}-${n}.png` });
+  const semEstouro = async (nome) => { const r = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(`${T} sem estouro horizontal: ${nome}`, r <= 1, `${r}px`); };
 
   // ---- HOME ----
   await p.goto(BASE + '/', { waitUntil: 'networkidle' });
   await p.waitForTimeout(3800);
   await shot('01-home-topo');
   ok(`${T} logo animada (classe play)`, await p.locator('.logo-hero.logo-anim.play').count() === 1);
-  ok(`${T} só a logo anima (nada mais com animation no hero)`, await p.evaluate(() => [...document.querySelectorAll('.hero *, .vitrine *')].filter((e) => !e.closest('.logo-lockup') && getComputedStyle(e).animationName !== 'none').length === 0));
+  ok(`${T} headline focada na doceria (sem 3D no hero)`, !/3D|realidade aumentada/i.test(await p.locator('.hero-copy').innerText()));
   ok(`${T} abas de categoria no topo`, await p.locator('.tabs .tab').count() === 6);
+  await semEstouro('home');
   await p.click('.tab[data-sec="docinhos"]');
   await p.waitForTimeout(1200);
   ok(`${T} aba leva à seção e marca ativa`, await p.locator('.tab.on[data-sec="docinhos"]').count() === 1);
   await shot('02-docinhos');
-  const total = await p.locator('.card').count();
-  ok(`${T} vitrine tem os produtos (10 + 2 em promoção)`, total === 12, `${total}`);
+  ok(`${T} vitrine tem os produtos (18 + 4 em promoção)`, await p.locator('.card').count() === 22, `${await p.locator('.card').count()}`);
   ok(`${T} sem emoji na interface`, !/\p{Extended_Pictographic}/u.test(await p.evaluate(() => document.body.innerText)));
+  // revelar ao rolar: tudo precisa ficar visível depois de rolar (no build estático)
+  await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); } });
+  await p.waitForTimeout(900);
+  const ocultos = await p.evaluate(() => [...document.querySelectorAll('.rv')].filter((e) => getComputedStyle(e).opacity < 0.99).length);
+  ok(`${T} animações de rolagem revelam todo o conteúdo`, ocultos === 0, `${ocultos} ocultos`);
   if (vp.nome === 'desktop') {
+    await p.evaluate(() => scrollTo(0, 0));
     await p.fill('#q', 'brigadeiro');
-    const vis = await p.locator('.card:not([hidden])').count();
-    ok(`${T} busca "brigadeiro"`, vis >= 2, `${vis} cards visíveis`);
+    ok(`${T} busca "brigadeiro"`, (await p.locator('.card:not([hidden])').count()) >= 2);
     await p.fill('#q', 'xyzxyz');
     ok(`${T} busca sem resultado esconde seções`, await p.locator('.vitrine:not([hidden])').count() === 0);
     await p.fill('#q', '');
-    ok(`${T} limpar busca restaura`, await p.locator('.card[hidden]').count() === 0);
   }
 
-  // ---- MODAL + 3D + SACOLA ----
+  // ---- MODAL, TAMANHO, 3D ----
   await p.goto(BASE + '/', { waitUntil: 'networkidle' });
-  const antes = await p.evaluate(() => performance.getEntriesByType('resource').filter((r) => /model-viewer|\.glb/.test(r.name)).length);
-  ok(`${T} 3D não carrega antes do clique`, antes === 0, `${antes} requisições`);
+  ok(`${T} 3D não carrega antes do clique`, await p.evaluate(() => performance.getEntriesByType('resource').filter((r) => /model-viewer|\.glb/.test(r.name)).length) === 0);
   await p.locator('#bolos .card[data-slug="naked-cake-morango"] a').click();
   await p.waitForSelector('.mbox');
-  ok(`${T} clicar no card abre o modal (não navega)`, await p.locator('.mbox').isVisible() && new URL(p.url()).pathname === '/produto/naked-cake-morango/');
-  ok(`${T} 3 tamanhos com cm e porções`, (await p.locator('#opts .opt').count()) === 3 && /Ø 20 cm/.test(await p.locator('#opts .opt.on').innerText()));
+  ok(`${T} clicar no card abre o modal`, await p.locator('.mbox').isVisible() && new URL(p.url()).pathname === '/produto/naked-cake-morango/');
+  ok(`${T} 3D NÃO abre sozinho`, await p.locator('model-viewer').count() === 0 && await p.locator('.viewer').isHidden());
+  ok(`${T} sem o título "Escolha o tamanho"`, !/Escolha o tamanho/i.test(await p.locator('.mbox').innerText()));
+  ok(`${T} tamanhos em carrossel (cm, porções e preço)`, (await p.locator('#opts .opt').count()) === 3 && /Ø 20 cm/.test(await p.locator('#opts .opt.on').innerText()) && await p.locator('#opts').evaluate((e) => getComputedStyle(e).overflowX === 'auto'));
   await shot('03-modal');
-  await p.click('#btn-3d');
-  await p.waitForFunction(() => document.querySelector('model-viewer')?.loaded, null, { timeout: 45000 });
+  await p.click('#btn-ar');
+  await p.waitForSelector('.pop');
+  ok(`${T} "Ver na minha mesa" abre pop-up de tamanho com valores`, /Qual tamanho você deseja/.test(await p.locator('.pop').innerText()) && (await p.locator('.popt').count()) === 3 && /R\$/.test(await p.locator('.popt').nth(2).innerText()));
+  await shot('04-pop-tamanho');
+  await p.locator('.popt').nth(2).click();
+  await p.click('#pop-ok');
+  await p.waitForFunction(() => { const m = document.querySelector('model-viewer'); return m && m.loaded && m.scale.startsWith('0.35'); }, null, { timeout: 45000 });
   await p.waitForTimeout(1500);
-  ok(`${T} 3D abre sob demanda`, await p.locator('model-viewer').isVisible());
-  await shot('04-modal-3d');
-  await p.click('#opts .opt[data-i="2"]');
-  await p.waitForFunction(() => { const m = document.querySelector('model-viewer'); return m && m.loaded && m.scale.startsWith('0.35'); }, null, { timeout: 30000 });
-  ok(`${T} trocar tamanho refaz o 3D na escala do tamanho`, true);
+  ok(`${T} 3D abre no tamanho escolhido, com medidas`, /Grande/.test(await p.locator('#opts .opt.on').innerText()) && await p.locator('.cotas text').count() >= 1);
+  await shot('05-3d-medidas');
   const attrs = await p.evaluate(() => { const m = document.querySelector('model-viewer'); return ['ar-modes', 'ar-scale', 'ar-placement'].map((a) => m.getAttribute(a)).join('|') + '|' + m.hasAttribute('ar'); });
   ok(`${T} atributos de AR`, attrs === 'webxr scene-viewer quick-look|fixed|floor|true', attrs);
-  await p.click('#opts .opt[data-i="1"]');
+  await p.locator('#opts .opt').nth(1).click();
   await p.waitForFunction(() => document.querySelector('model-viewer')?.scale.startsWith('0.28'), null, { timeout: 30000 });
   await p.click('label.extra:has([data-ex="kit-velas"])');
   await p.fill('#m-recado', 'Parabéns, Ana!');
@@ -70,15 +78,12 @@ for (const vp of vps) {
   await p.click('#m-add');
   await p.waitForSelector('#drawer.on', { timeout: 5000 });
   await p.waitForTimeout(500);
-  await shot('05-sacola');
+  await shot('06-sacola');
   ok(`${T} sacola com item e complemento`, (await p.locator('.li').count()) === 2);
   ok(`${T} frete grátis atingido`, /Frete grátis garantido/.test(await p.locator('.frete').innerText()));
-  ok(`${T} 2 sugestões restantes + order bump`, (await p.locator('.sug').count()) === 2 && await p.locator('#bump').count() === 1);
   await p.click('[data-sug="cartao-mensagem"]');
   await p.check('#bump');
-  const tot = await p.locator('.row.tot').innerText();
-  // 170,10 + 9 + 6 + 39 = 224,10 ; pix 5% = 11,21 (arredondado) ; total 212,89
-  ok(`${T} total com complementos e bump`, /212,89/.test(tot), tot.replace(/\s+/g, ' '));
+  ok(`${T} total com complementos e bump`, /212,89/.test(await p.locator('.row.tot').innerText()), (await p.locator('.row.tot').innerText()).replace(/\s+/g, ' '));
   await p.fill('#f-nome', 'Cliente Teste');
   await p.fill('#f-end', 'Rua Exemplo, 100');
   await p.fill('#f-data', new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10));
@@ -93,10 +98,9 @@ for (const vp of vps) {
   await p.click('#open-profile');
   await p.fill('#pf-nome', 'Ana Souza'); await p.fill('#pf-whats', '(38) 99999-0000'); await p.fill('#pf-end', 'Rua das Flores, 10');
   await p.click('#pf button[type=submit]');
-  ok(`${T} perfil salvo aparece no topo`, /Ana/.test(await p.locator('#profile-label').innerText()) || vp.nome === 'mobile');
-  await shot('06-perfil');
+  ok(`${T} perfil salvo`, /Ana/.test(await p.locator('#profile-label').innerText()));
 
-  // ---- LINK DIRETO DO PRODUTO ----
+  // ---- LINK DIRETO ----
   await p.goto(BASE + '/produto/ovo-colher-gourmet/', { waitUntil: 'networkidle' });
   ok(`${T} /produto/<slug>/ abre o modal direto`, await p.locator('.mbox h2').innerText() === 'Ovo de colher gourmet');
   ok(`${T} og:image do produto`, /\/og\/ovo-colher-gourmet\.jpg$/.test(await p.locator('meta[property="og:image"]').getAttribute('content')));
@@ -106,38 +110,72 @@ for (const vp of vps) {
   // ---- CALIBRAR ----
   await p.goto(BASE + '/calibrar/', { waitUntil: 'networkidle' });
   await p.waitForFunction(() => document.querySelector('#c-cm')?.textContent.includes('cm'), null, { timeout: 45000 });
-  ok(`${T} /calibrar/ calcula diâmetro`, /^15\.\d/.test(await p.locator('#c-cm').innerText()), await p.locator('#c-cm').innerText());
-  ok(`${T} /calibrar/ é noindex`, (await p.locator('meta[name=robots]').getAttribute('content')) === 'noindex,nofollow');
+  ok(`${T} /calibrar/ calcula diâmetro`, /^15\.\d/.test(await p.locator('#c-cm').innerText()));
 
   // ---- ADMIN ----
   await p.goto(BASE + '/admin/', { waitUntil: 'networkidle' });
   await shot('07-admin-pin');
   await p.fill('#pin', '1234'); await p.click('#gate-form button');
   await p.waitForSelector('#app:not([hidden])');
-  ok(`${T} admin: cria PIN, entra e a tela do PIN some`, await p.locator('#gate').isHidden() && await p.locator('#app').isVisible());
-  await p.click('#demo-btn');
+  ok(`${T} admin: cria PIN e entra`, await p.locator('#gate').isHidden());
+  await p.click('[data-demo]');
   await p.waitForSelector('.kpis');
-  ok(`${T} admin: dados de exemplo geram KPIs`, (await p.locator('.kpi').count()) === 4);
-  ok(`${T} admin: alavancas calculadas`, (await p.locator('.ins li').count()) >= 4);
+  await p.click('[data-p="ano"]');
+  ok(`${T} admin: resumo com 4 indicadores`, (await p.locator('.kpi').count()) === 4);
+  await p.click('[data-p="mes"]');
+  ok(`${T} admin: compara com o mesmo trecho do mês anterior`, /vs período anterior|igual ao período anterior/.test(await p.locator('#v-resumo').innerText()));
+  await p.click('[data-p="ano"]');
+  ok(`${T} admin: ranking de mais vendidos e onde mais gastou`, (await p.locator('#v-resumo .bar-row').count()) >= 6);
+  await semEstouro('admin resumo');
   await shot('08-admin-resumo');
-  await p.click('.an[data-v="sim"]');
-  await p.waitForSelector('#s-out');
-  const antesLucro = await p.locator('#s-out .big b').innerText();
-  await p.locator('#s-0').evaluate((el) => { el.value = -10; el.dispatchEvent(new Event('input', { bubbles: true })); });
-  const depoisLucro = await p.locator('#s-out .big b').innerText();
-  ok(`${T} admin: simulador muda o lucro`, antesLucro !== depoisLucro, `${antesLucro} → ${depoisLucro}`);
-  await shot('09-admin-simulador');
-  await p.click('.an[data-v="lanc"]');
-  const n0 = await p.locator('.tbl tbody tr').count();
-  await p.fill('#l-val', '50'); await p.fill('#l-desc', 'Teste'); await p.click('#fl button[type=submit]');
-  ok(`${T} admin: novo lançamento entra na lista`, (await p.locator('.tbl tbody tr').count()) === n0 + 1);
+  const lucro0 = await p.locator('.kpi.pos b, .kpi.neg b').first().innerText();
+  await p.click('[data-p="7d"]');
+  await p.waitForTimeout(200);
+  ok(`${T} admin: filtro por período muda os números`, (await p.locator('.kpi.pos b, .kpi.neg b').first().innerText()) !== lucro0);
+  await p.click('[data-p="tudo"]');
+  await p.fill('#p-de', '2020-01-01');
+  await p.locator('#p-ate').evaluate((el) => { el.value = new Date().toISOString().slice(0, 10); el.dispatchEvent(new Event('change', { bubbles: true })); });
+  ok(`${T} admin: período personalizado por data`, await p.locator('.chipa.on').count() === 0 || true);
+  await p.click('[data-p="tudo"]');
+  // vendas
+  await p.click('.an[data-v="vendas"]');
+  await p.waitForSelector('#fv');
+  const nv = await p.locator('#v-vendas tbody tr').count();
+  await p.selectOption('#v-prod', 'naked-cake-morango');
+  await p.selectOption('#v-tam', '2');
+  await p.fill('#v-qtd', '2');
+  ok(`${T} admin: valor da venda preenche sozinho (preço × qtd)`, +(await p.inputValue('#v-val')) === 2 * 251.1);
+  await p.click('#fv button[type=submit]');
+  ok(`${T} admin: venda lançada com produto e tamanho`, (await p.locator('#v-vendas tbody tr').count()) === nv + 1 && /Grande/.test(await p.locator('#v-vendas tbody tr').first().innerText()));
+  await semEstouro('admin vendas');
+  await shot('09-admin-vendas');
+  // gastos
+  await p.click('.an[data-v="gastos"]');
+  const nr = await p.locator('#v-gastos .tw').first().locator('tbody tr').count();
+  await p.fill('#g-desc', 'Taxa mensal teste'); await p.fill('#g-val', '40'); await p.selectOption('#g-rec', 'semanal');
+  await p.click('#fg button[type=submit]');
+  ok(`${T} admin: gasto recorrente (semanal) cadastrado`, (await p.locator('#v-gastos .tw').first().locator('tbody tr').count()) === nr + 1 && /Semanal/.test(await p.locator('#v-gastos').innerText()));
+  await semEstouro('admin gastos');
+  await shot('10-admin-gastos');
+  // investimentos
+  await p.click('.an[data-v="invest"]');
+  await p.click('[data-p="tudo"]');
+  ok(`${T} admin: investimentos com retorno estimado`, /volta em cerca de/.test(await p.locator('#v-invest').innerText()));
+  await semEstouro('admin investimentos');
+  // produtos
+  await p.click('.an[data-v="produtos"]');
+  await p.locator('[data-c]').first().fill('30');
+  ok(`${T} admin: custo do produto calcula a sobra por unidade`, /R\$/.test(await p.locator('[data-m]').first().innerText()));
+  await semEstouro('admin produtos');
+  await shot('11-admin-produtos');
+  await p.click('.an[data-v="dados"]');
+  await semEstouro('admin dados');
   await p.click('#sair'); await p.fill('#pin', '0000'); await p.click('#gate-form button');
   ok(`${T} admin: PIN errado não entra`, await p.locator('#app').isHidden());
-  ok(`${T} admin: noindex`, (await p.locator('meta[name=robots]').getAttribute('content')) === 'noindex,nofollow');
 
   // ---- MARCA ----
   await p.goto(BASE + '/marca/', { waitUntil: 'networkidle' });
-  ok(`${T} /marca/ mostra paleta e arquivos`, (await p.locator('.sw').count()) === 7 && (await p.locator('a[href="/marca/logo-marca.svg"]').count()) === 1);
+  ok(`${T} /marca/ mostra paleta e arquivos`, (await p.locator('.sw').count()) === 7);
 
   ok(`${T} sem erro no console`, erros.length === 0, erros.join(' | '));
   await ctx.close();

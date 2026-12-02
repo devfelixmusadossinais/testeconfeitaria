@@ -19,22 +19,12 @@
    "descricao": "Massa branca fofinha, creme de baunilha e morangos frescos por cima. Montado na hora da sua encomenda.",
    "fotos": [
     {
-     "src": "naked-cake-1",
-     "alt": "Bolo com chantilly e morangos"
+     "src": "ia-naked-cake-1",
+     "alt": "Naked cake de morango"
     },
     {
-     "src": "naked-cake-2",
-     "alt": "Fatia de bolo com morango"
-    },
-    {
-     "src": "render-bolo-45",
-     "alt": "Modelo 3D do naked cake, vista em 45 graus",
-     "render": true
-    },
-    {
-     "src": "render-bolo-frente",
-     "alt": "Modelo 3D do naked cake, vista frontal",
-     "render": true
+     "src": "ia-naked-cake-2",
+     "alt": "Fatia de naked cake de morango"
     }
    ],
    "modelo3d": {
@@ -77,18 +67,14 @@
    ]
   },
   {
-   "slug": "fatia-chantilly-morango",
+   "slug": "bolo-chantilly-morango",
    "nome": "Bolo de chantilly com morango",
    "categoria": "Bolos",
    "descricao": "Pão de ló leve, chantilly fresco e morangos. Peça a fatia ou o bolo inteiro.",
    "fotos": [
     {
-     "src": "fatia-1",
+     "src": "ia-bolo-chantilly-2",
      "alt": "Fatia de bolo de chantilly com morango"
-    },
-    {
-     "src": "fatia-2",
-     "alt": "Fatia com morangos e frutas vermelhas"
     }
    ],
    "opcoes": [
@@ -112,18 +98,95 @@
    ]
   },
   {
+   "slug": "bolo-chocolate-brigadeiro",
+   "nome": "Bolo de chocolate com brigadeiro",
+   "categoria": "Bolos",
+   "descricao": "Massa de chocolate úmida e cobertura de brigadeiro cremoso com granulado.",
+   "fotos": [
+    {
+     "src": "ia-bolo-chocolate-1",
+     "alt": "Bolo de chocolate com cobertura de brigadeiro"
+    }
+   ],
+   "opcoes": [
+    {
+     "nome": "Pequeno",
+     "porcoes": 8,
+     "diametro_cm": 15,
+     "altura_cm": 9,
+     "preco": 99
+    },
+    {
+     "nome": "Médio",
+     "porcoes": 15,
+     "diametro_cm": 20,
+     "altura_cm": 10,
+     "preco": 149
+    },
+    {
+     "nome": "Grande",
+     "porcoes": 25,
+     "diametro_cm": 25,
+     "altura_cm": 12,
+     "preco": 219
+    }
+   ],
+   "opcao_padrao": 1,
+   "complementos": [
+    "kit-velas",
+    "cartao-mensagem",
+    "caixa-brigadeiros-25"
+   ]
+  },
+  {
+   "slug": "bolo-cenoura-chocolate",
+   "nome": "Bolo de cenoura com chocolate",
+   "categoria": "Bolos",
+   "descricao": "O clássico de casa: massa fofinha de cenoura e cobertura de chocolate brilhante.",
+   "fotos": [
+    {
+     "src": "ia-bolo-cenoura-1",
+     "alt": "Bolo de cenoura com cobertura de chocolate"
+    }
+   ],
+   "opcoes": [
+    {
+     "nome": "Pequeno",
+     "porcoes": 8,
+     "diametro_cm": 15,
+     "altura_cm": 9,
+     "preco": 79
+    },
+    {
+     "nome": "Médio",
+     "porcoes": 15,
+     "diametro_cm": 20,
+     "altura_cm": 10,
+     "preco": 119
+    },
+    {
+     "nome": "Grande",
+     "porcoes": 25,
+     "diametro_cm": 25,
+     "altura_cm": 12,
+     "preco": 179
+    }
+   ],
+   "opcao_padrao": 1,
+   "complementos": [
+    "kit-velas",
+    "cartao-mensagem"
+   ]
+  },
+  {
    "slug": "cupcake-baunilha",
    "nome": "Cupcake de baunilha",
    "categoria": "Bolos",
    "descricao": "Massa de baunilha, cobertura cremosa e confeitos. Caixa para presentear.",
    "fotos": [
     {
-     "src": "cupcake-1",
-     "alt": "Cupcakes decorados em uma boleira"
-    },
-    {
-     "src": "cupcake-2",
-     "alt": "Cupcake com cobertura cremosa"
+     "src": "ia-cupcake-1",
+     "alt": "Cupcakes de baunilha com cobertura cremosa"
     }
    ],
    "opcoes": [
@@ -149,21 +212,15 @@
    "nome": "Ovo de colher gourmet",
    "categoria": "Ovos de Páscoa",
    "destaque": "Edição limitada",
-   "descricao": "Casca de chocolate meio amargo com medalhão dourado e recheio cremoso para comer de colher.",
+   "descricao": "Casca de chocolate meio amargo com medalhão dourado e recheio cremoso de brigadeiro com morangos.",
    "fotos": [
     {
-     "src": "render-ovo-45",
-     "alt": "Modelo 3D do ovo de colher, vista em 45 graus",
-     "render": true
+     "src": "ia-ovo-1",
+     "alt": "Ovo de colher gourmet com brigadeiro e morangos"
     },
     {
-     "src": "ovo-1",
-     "alt": "Ovo de chocolate com embalagem dourada"
-    },
-    {
-     "src": "render-ovo-frente",
-     "alt": "Modelo 3D do ovo de colher, vista frontal",
-     "render": true
+     "src": "ia-ovo-2",
+     "alt": "Ovo de colher de chocolate ao leite"
     }
    ],
    "modelo3d": {
@@ -204,6 +261,72 @@
    ]
   },
   {
+   "slug": "ovo-colher-ninho-morango",
+   "nome": "Ovo de colher de ninho com morango",
+   "categoria": "Ovos de Páscoa",
+   "promocao": {
+    "pct": 10,
+    "rotulo": "Páscoa antecipada"
+   },
+   "descricao": "Casca de chocolate branco com creme de leite ninho e morangos.",
+   "fotos": [
+    {
+     "src": "ia-ovo-ninho-1",
+     "alt": "Ovo de colher de ninho com morangos"
+    }
+   ],
+   "opcoes": [
+    {
+     "nome": "350 g",
+     "porcoes": 1,
+     "preco": 79
+    },
+    {
+     "nome": "500 g",
+     "porcoes": 2,
+     "preco": 109
+    }
+   ],
+   "opcao_padrao": 0,
+   "complementos": [
+    "cartao-mensagem",
+    "caixa-brigadeiros-25"
+   ]
+  },
+  {
+   "slug": "ovo-trufado-leite",
+   "nome": "Ovo trufado de chocolate ao leite",
+   "categoria": "Ovos de Páscoa",
+   "descricao": "Casca crocante de chocolate ao leite e recheio de trufa cremosa.",
+   "fotos": [
+    {
+     "src": "ia-ovo-trufado-1",
+     "alt": "Ovo trufado de chocolate ao leite aberto"
+    }
+   ],
+   "opcoes": [
+    {
+     "nome": "250 g",
+     "porcoes": 2,
+     "preco": 59
+    },
+    {
+     "nome": "400 g",
+     "porcoes": 4,
+     "preco": 89
+    },
+    {
+     "nome": "600 g",
+     "porcoes": 6,
+     "preco": 129
+    }
+   ],
+   "opcao_padrao": 1,
+   "complementos": [
+    "cartao-mensagem"
+   ]
+  },
+  {
    "slug": "brigadeiro-gourmet",
    "nome": "Brigadeiro gourmet",
    "categoria": "Docinhos",
@@ -214,12 +337,8 @@
    "descricao": "Chocolate belga e granulado fino, enrolado à mão. Dá para misturar sabores no mesmo pedido.",
    "fotos": [
     {
-     "src": "brigadeiro-1",
-     "alt": "Brigadeiro gourmet na forminha"
-    },
-    {
-     "src": "brigadeiro-2",
-     "alt": "Caixa com brigadeiros sortidos"
+     "src": "ia-brigadeiro-1",
+     "alt": "Brigadeiros gourmet em forminhas"
     }
    ],
    "opcoes": [
@@ -240,7 +359,40 @@
     }
    ],
    "opcao_padrao": 1,
-   "unidade_porcao": "docinhos",
+   "complementos": [
+    "cartao-mensagem",
+    "kit-velas"
+   ]
+  },
+  {
+   "slug": "beijinho-coco",
+   "nome": "Beijinho de coco",
+   "categoria": "Docinhos",
+   "descricao": "Doce de coco cremoso enrolado em coco ralado, com cravo no topo.",
+   "fotos": [
+    {
+     "src": "ia-beijinho-1",
+     "alt": "Beijinhos de coco"
+    }
+   ],
+   "opcoes": [
+    {
+     "nome": "50 unidades",
+     "porcoes": 50,
+     "preco": 75
+    },
+    {
+     "nome": "100 unidades",
+     "porcoes": 100,
+     "preco": 140
+    },
+    {
+     "nome": "200 unidades",
+     "porcoes": 200,
+     "preco": 260
+    }
+   ],
+   "opcao_padrao": 1,
    "complementos": [
     "cartao-mensagem",
     "kit-velas"
@@ -253,12 +405,8 @@
    "descricao": "Caixa com sabores da casa, de recheio cremoso.",
    "fotos": [
     {
-     "src": "macarons-1",
+     "src": "ia-macarons-1",
      "alt": "Macarons coloridos"
-    },
-    {
-     "src": "macarons-2",
-     "alt": "Caixa de macarons"
     }
    ],
    "opcoes": [
@@ -274,7 +422,6 @@
     }
    ],
    "opcao_padrao": 0,
-   "unidade_porcao": "unidades",
    "complementos": [
     "cartao-mensagem"
    ]
@@ -286,12 +433,8 @@
    "descricao": "Crocante por fora, macio por dentro, com gotas de chocolate.",
    "fotos": [
     {
-     "src": "cookies-1",
-     "alt": "Cookie com gotas de chocolate"
-    },
-    {
-     "src": "cookies-2",
-     "alt": "Cookies em um prato"
+     "src": "ia-cookies-1",
+     "alt": "Cookies com gotas de chocolate"
     }
    ],
    "opcoes": [
@@ -307,7 +450,6 @@
     }
    ],
    "opcao_padrao": 0,
-   "unidade_porcao": "unidades",
    "complementos": [
     "cartao-mensagem"
    ]
@@ -319,12 +461,8 @@
    "descricao": "Base crocante, creme cítrico e merengue maçaricado.",
    "fotos": [
     {
-     "src": "torta-limao-1",
+     "src": "ia-torta-limao-1",
      "alt": "Torta de limão com merengue"
-    },
-    {
-     "src": "torta-limao-2",
-     "alt": "Torta de limão individual"
     }
    ],
    "opcoes": [
@@ -348,14 +486,45 @@
    ]
   },
   {
+   "slug": "cheesecake-frutas-vermelhas",
+   "nome": "Cheesecake de frutas vermelhas",
+   "categoria": "Tortas e sobremesas",
+   "descricao": "Base de biscoito, creme leve e calda artesanal de frutas vermelhas.",
+   "fotos": [
+    {
+     "src": "ia-cheesecake-1",
+     "alt": "Fatia de cheesecake com frutas vermelhas"
+    }
+   ],
+   "opcoes": [
+    {
+     "nome": "Fatia",
+     "porcoes": 1,
+     "preco": 18
+    },
+    {
+     "nome": "Inteiro",
+     "porcoes": 10,
+     "diametro_cm": 20,
+     "altura_cm": 8,
+     "preco": 135
+    }
+   ],
+   "opcao_padrao": 0,
+   "complementos": [
+    "kit-velas",
+    "cartao-mensagem"
+   ]
+  },
+  {
    "slug": "brownie-caseiro",
    "nome": "Brownie caseiro",
    "categoria": "Tortas e sobremesas",
    "descricao": "Úmido por dentro, casquinha crocante e nozes. Vai bem com sorvete.",
    "fotos": [
     {
-     "src": "brownie-1",
-     "alt": "Brownie com nozes"
+     "src": "ia-brownie-1",
+     "alt": "Brownies com nozes"
     }
    ],
    "opcoes": [
@@ -371,7 +540,38 @@
     }
    ],
    "opcao_padrao": 0,
-   "unidade_porcao": "unidades",
+   "complementos": [
+    "cartao-mensagem"
+   ]
+  },
+  {
+   "slug": "bolo-no-pote",
+   "nome": "Bolo no pote",
+   "categoria": "Tortas e sobremesas",
+   "promocao": {
+    "pct": 10,
+    "rotulo": "Lembrancinha"
+   },
+   "descricao": "Chocolate com creme de ninho. Prático para festas e lembrancinhas.",
+   "fotos": [
+    {
+     "src": "ia-bolo-pote-1",
+     "alt": "Bolos no pote de chocolate com ninho"
+    }
+   ],
+   "opcoes": [
+    {
+     "nome": "1 pote",
+     "porcoes": 1,
+     "preco": 16
+    },
+    {
+     "nome": "Kit com 10",
+     "porcoes": 10,
+     "preco": 150
+    }
+   ],
+   "opcao_padrao": 0,
    "complementos": [
     "cartao-mensagem"
    ]
@@ -384,12 +584,8 @@
    "descricao": "Bolinhos no palito cobertos com chocolate e granulado, em caixa de presente.",
    "fotos": [
     {
-     "src": "cakepops-1",
-     "alt": "Cake pops de chocolate"
-    },
-    {
-     "src": "cakepops-2",
-     "alt": "Cake pops decorados"
+     "src": "ia-cakepops-1",
+     "alt": "Cake pops de chocolate com granulado"
     }
    ],
    "opcoes": [
@@ -405,10 +601,37 @@
     }
    ],
    "opcao_padrao": 0,
-   "unidade_porcao": "unidades",
    "complementos": [
     "cartao-mensagem",
     "caixa-brigadeiros-25"
+   ]
+  },
+  {
+   "slug": "caixa-presente-doces",
+   "nome": "Caixa de doces para presente",
+   "categoria": "Presentes",
+   "descricao": "Seleção de brigadeiros, macarons, cookies e mini bolos numa caixa com fita.",
+   "fotos": [
+    {
+     "src": "ia-caixa-presente-1",
+     "alt": "Caixa de presente com doces variados"
+    }
+   ],
+   "opcoes": [
+    {
+     "nome": "12 doces",
+     "porcoes": 12,
+     "preco": 89
+    },
+    {
+     "nome": "24 doces",
+     "porcoes": 24,
+     "preco": 159
+    }
+   ],
+   "opcao_padrao": 0,
+   "complementos": [
+    "cartao-mensagem"
    ]
   }
  ],

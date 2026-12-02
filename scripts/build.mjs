@@ -130,10 +130,10 @@ function homeBody(abrir = '') {
 <section class="hero"><div class="wrap hero-grid">
   <div class="hero-copy">${logoHtml({ cls: 'logo-hero', anim: true })}
     <h1>${esc(T.hero_titulo)}</h1><p class="lead">${esc(T.hero_texto)}</p>
-    <div class="hero-cta"><a class="btn btn-primary" href="#${secoes()[0].id}">Ver o cardápio${icon('arrow')}</a><a class="btn btn-ghost" href="#como">${icon('ar')}Ver na minha mesa</a></div>
+    <div class="hero-cta"><a class="btn btn-primary" href="#${secoes()[0].id}">Ver o cardápio${icon('arrow')}</a><a class="btn btn-ghost" href="#como">${icon('cart')}Como pedir</a></div>
     <ul class="perks"><li>${icon('pix')}Pix ${ped.desconto_pix_pct}% off</li><li>${icon('truck')}Frete grátis acima de R$ ${ped.frete_gratis_acima}</li><li>${icon('clock')}Encomenda com ${ped.antecedencia_horas}h</li></ul></div>
   <div class="hero-photos">
-    <div class="ph ph1">${foto('naked-cake-1', 'Bolo de morango')}</div><div class="ph ph2">${foto('brigadeiro-2', 'Brigadeiros')}</div><div class="ph ph3">${foto('macarons-1', 'Macarons')}</div>
+    <div class="ph ph1">${foto('ia-naked-cake-1', 'Naked cake de morango')}</div><div class="ph ph2">${foto('ia-brigadeiro-1', 'Brigadeiros')}</div><div class="ph ph3">${foto('ia-macarons-1', 'Macarons')}</div>
     <span class="sticker">Feito sob<br>encomenda</span></div>
 </div>${wave('#FFF6EC')}</section>
 ${secoes().map(sec).join('')}
@@ -143,7 +143,7 @@ ${secoes().map(sec).join('')}
   <div class="mesa"><div><h3>Em dúvida de qual tamanho?</h3><p>Nos itens com selo 3D, escolha o tamanho e toque em “Ver na minha mesa”. A câmera mostra o doce sobre a superfície, em tamanho aproximado.</p><p class="dica">${icon('info')}<span>${esc(T.dica_ar)}</span></p></div>
   <a class="btn btn-primary" href="/produto/naked-cake-morango/" data-open="naked-cake-morango">${icon('cube')}Experimentar com o naked cake</a></div>
 </div></div></section>
-<section class="sobre" id="sobre"><div class="wrap sobre-in"><div class="sobre-foto">${foto('torta-limao-1', 'Torta de limão')}</div><div><span class="kicker">Nossa história</span><h2>${esc(T.sobre_titulo)}</h2><p>${esc(T.sobre_texto)}</p></div></div></section>
+<section class="sobre" id="sobre"><div class="wrap sobre-in"><div class="sobre-foto">${foto('ia-torta-limao-1', 'Torta de limão')}</div><div><span class="kicker">Nossa história</span><h2>${esc(T.sobre_titulo)}</h2><p>${esc(T.sobre_texto)}</p></div></div></section>
 <section class="news"><div class="wrap news-in"><div><h2>${esc(T.newsletter_titulo)}</h2><p>${esc(T.newsletter_texto)}</p></div>
   <form id="news-form" class="news-form"><label class="sr" for="news-email">E-mail</label><input id="news-email" type="email" placeholder="seu@email.com" required><button class="btn btn-gold" type="submit">Quero receber</button></form></div></section>`;
 }
@@ -190,7 +190,7 @@ const grava = (rel, txt) => { const p = path.join(dist, rel); fs.mkdirSync(path.
 grava('index.html', home());
 for (const p of produtos) grava(`produto/${p.slug}/index.html`, home(p.slug, p));
 grava('calibrar/index.html', calibrarPage());
-grava('admin/index.html', adminPage({ loja, VER, spriteSvg: spriteSvg(), icon, head, logoHtml }));
+grava('admin/index.html', adminPage({ loja, VER, spriteSvg: spriteSvg(), icon, head, logoHtml, produtos: produtos.map((p) => ({ slug: p.slug, nome: p.nome, opcoes: p.opcoes.map((o) => ({ nome: o.nome, preco: precoFinal(p, o) })) })) }));
 grava('marca/index.html', marcaPage({ loja, VER, spriteSvg: spriteSvg(), icon, logoHtml, markSvg, head }));
 grava('favicon.svg', markFile().replace(' width="512" height="512"', ''));
 grava('marca/logo-marca.svg', markFile());
@@ -208,7 +208,7 @@ async function og(nome, f) {
   const m = await sharp(foto).metadata();
   await base.composite([{ input: foto, left: Math.round((1200 - m.width) / 2), top: Math.round((630 - m.height) / 2) }]).jpeg({ quality: 82 }).toFile(path.join(dist, 'og', nome + '.jpg'));
 }
-await og('home', { src: 'naked-cake-1' });
+await og('home', { src: 'ia-naked-cake-1' });
 for (const p of produtos) { const f = fotosOk(p)[0]; if (f) await og(p.slug, f); }
 
 console.log(`Build ok: ${produtos.length} produtos → dist/`);
