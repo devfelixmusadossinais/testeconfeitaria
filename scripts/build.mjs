@@ -190,7 +190,7 @@ const grava = (rel, txt) => { const p = path.join(dist, rel); fs.mkdirSync(path.
 grava('index.html', home());
 for (const p of produtos) grava(`produto/${p.slug}/index.html`, home(p.slug, p));
 grava('calibrar/index.html', calibrarPage());
-grava('admin/index.html', adminPage({ loja, VER, spriteSvg: spriteSvg(), icon, head, logoHtml, produtos: produtos.map((p) => ({ slug: p.slug, nome: p.nome, opcoes: p.opcoes.map((o) => ({ nome: o.nome, preco: precoFinal(p, o) })) })) }));
+grava('admin/index.html', adminPage({ loja, VER, spriteSvg: spriteSvg(), icon, head, logoHtml, produtos: { produtos: produtos.map((p) => ({ slug: p.slug, nome: p.nome, categoria: p.categoria, descricao: p.descricao, destaque: p.destaque || null, promo: p.promocao ? { pct: p.promocao.pct, rotulo: p.promocao.rotulo } : null, complementos: p.complementos || [], fotos: fotosOk(p).map((f) => ({ src: f.src, alt: f.alt })), opcoes: p.opcoes.map((o) => ({ nome: o.nome, preco: o.preco, porcoes: o.porcoes || null, d: o.diametro_cm || null, h: o.altura_cm || null, s: o.ar_escala || null })), modelo: p.modelo3d ? { src: p.modelo3d.arquivo, prop: p.modelo3d.proporcao_corpo, ph: p.modelo3d.proporcao_altura_corpo || 1, calibrado: !!p.modelo3d.calibrado } : null })), categorias: cat.categorias, complementos } }));
 grava('marca/index.html', marcaPage({ loja, VER, spriteSvg: spriteSvg(), icon, logoHtml, markSvg, head }));
 grava('favicon.svg', markFile().replace(' width="512" height="512"', ''));
 grava('marca/logo-marca.svg', markFile());

@@ -11,7 +11,36 @@
   const ico = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
   const prod = (slug) => DATA.produtos.find((p) => p.slug === slug);
   const comp = (id) => DATA.complementos.find((c) => c.id === id);
-  const foto = (f, w = 480) => `/fotos/${f.src}-${w}.webp`;
+  const foto = (f, w = 480) => (f.url ? f.url : `/fotos/${f.src}-${w}.webp`);
+
+
+  /* ---------- catálogo editado no admin (protótipo: só neste navegador) ---------- */
+  const catIc = { Bolos: 'cake', 'Ovos de Páscoa': 'egg', Docinhos: 'cookie', 'Tortas e sobremesas': 'pie', Presentes: 'gift' };
+  const slugCat = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const imgHtml = (f, cls) => (f.url ? `<img class="${cls}" src="${esc(f.url)}" alt="${esc(f.alt || '')}" width="480" height="480" loading="lazy" decoding="async">` : `<img class="${cls}" src="/fotos/${f.src}-480.webp" srcset="/fotos/${f.src}-480.webp 480w, /fotos/${f.src}-960.webp 960w" sizes="(max-width:760px) 50vw, 25vw" width="480" height="480" alt="${esc(f.alt || '')}" loading="lazy" decoding="async">`);
+  function cardHtml(p) {
+    const a = p.fotos[0], b = p.fotos[1], pr = Math.min(...p.opcoes.map((o) => o.preco)), de = Math.min(...p.opcoes.map((o) => o.de || o.preco));
+    return `<article class="card" data-slug="${esc(p.slug)}" data-cat="${esc(p.categoria)}" data-nome="${esc((p.nome + ' ' + p.descricao + ' ' + p.categoria).toLowerCase())}"><a class="card-link" href="/produto/${esc(p.slug)}/" data-open="${esc(p.slug)}"><div class="card-photo${a && a.render ? ' on-render' : ''}">${a ? imgHtml(a, 'm1' + (a.render ? ' is-render' : '')) + (b ? imgHtml(b, 'm2') : '') : `<div class="foto-falta"><b>${esc(p.nome)}</b><span>foto a incluir</span></div>`}${p.promo ? `<span class="badge b-promo">-${p.promo.pct}%</span>` : ''}${p.modelo ? `<span class="badge b3d">${ico('cube')}3D</span>` : ''}</div><div class="card-body"><h3>${esc(p.nome)}</h3><p class="desc">${esc(p.descricao)}</p><div class="card-foot"><div class="price"><small>a partir de</small>${p.promo ? `<s>${brl(de)}</s>` : ''}<b>${brl(pr)}</b></div><span class="add-btn">${ico('plus')}<span>Adicionar</span></span></div></div></a></article>`;
+  }
+  function aplicaCatalogoLocal() {
+    let c = null; try { c = JSON.parse(localStorage.getItem('minha-doceria-catalogo-v1') || 'null'); } catch (e) { /* ignora */ }
+    if (!c || !Array.isArray(c.produtos) || !c.produtos.length || !$('.vitrine')) return;
+    DATA.produtos = c.produtos;
+    const secs = [];
+    if (c.produtos.some((p) => p.promo)) secs.push({ id: 'promocoes', nome: 'Promoções', ic: 'tag', itens: c.produtos.filter((p) => p.promo), sub: 'Ofertas por tempo limitado' });
+    for (const cat of c.categorias) { const itens = c.produtos.filter((p) => p.categoria === cat); if (itens.length) secs.push({ id: slugCat(cat), nome: cat, ic: catIc[cat] || 'cake', itens, sub: `${itens.length} ${itens.length === 1 ? 'item' : 'itens'}` }); }
+    const antigas = $$('.vitrine'), pai = antigas[0].parentNode, ancora = antigas[antigas.length - 1].nextSibling;
+    antigas.forEach((x) => x.remove());
+    const frag = document.createElement('div');
+    frag.innerHTML = secs.map((x) => `<section class="vitrine" id="${x.id}" data-sec="${x.id}"><div class="wrap"><div class="sec-hd"><span class="sec-ic">${ico(x.ic)}</span><div><h2>${esc(x.nome)}</h2><p>${x.sub}</p></div></div><div class="grid">${x.itens.map(cardHtml).join('')}</div></div></section>`).join('');
+    while (frag.firstChild) pai.insertBefore(frag.firstChild, ancora);
+    const tabs = $('#tabs'); if (tabs) tabs.innerHTML = secs.map((x, i) => `<a href="#${x.id}" class="tab${i === 0 ? ' on' : ''}" data-sec="${x.id}">${ico(x.ic)}<span>${esc(x.nome)}</span></a>`).join('');
+    const bar = document.createElement('div'); bar.className = 'cat-teste';
+    bar.innerHTML = '<span>Mostrando o catálogo editado no admin (protótipo, só neste navegador).</span><button type="button" id="cat-orig">Voltar ao original</button>';
+    document.body.insertBefore(bar, document.body.firstChild);
+    $('#cat-orig').addEventListener('click', () => { localStorage.removeItem('minha-doceria-catalogo-v1'); location.reload(); });
+  }
+  aplicaCatalogoLocal();
 
   let tt;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
@@ -58,7 +87,7 @@
     ultimoFoco = document.activeElement; drawCart();
     overlay.hidden = false; requestAnimationFrame(() => overlay.classList.add('on'));
     drawer.classList.add('on'); drawer.setAttribute('aria-hidden', 'false');
-    setTimeout(() => $('#close-cart').focus(), 50);
+    setTimeout(() => { const x = $('#close-cart'); if (x) x.focus(); }, 50);
   }
   function fechaCarrinho() {
     overlay.classList.remove('on'); drawer.classList.remove('on'); drawer.setAttribute('aria-hidden', 'true');
@@ -160,7 +189,7 @@
     $('#pf-x').addEventListener('click', fechaModal);
     $('#pf').addEventListener('submit', (e) => { e.preventDefault(); S.perfil = { nome: $('#pf-nome').value.trim(), whats: $('#pf-whats').value.trim(), end: $('#pf-end').value.trim() }; salvar(); atualizaTopo(); fechaModal(); toast('Perfil salvo'); });
     const sair = $('#pf-sair'); if (sair) sair.addEventListener('click', () => { S.perfil = { nome: '', whats: '', end: '' }; S.nome = ''; S.end = ''; salvar(); atualizaTopo(); fechaModal(); toast('Dados apagados deste aparelho'); });
-    setTimeout(() => $('#pf-nome').focus(), 50);
+    setTimeout(() => { const x = $('#pf-nome'); if (x) x.focus(); }, 50);
   }
   $('#open-profile').addEventListener('click', abrePerfil);
 
@@ -202,8 +231,8 @@
       $('#btn-3d').addEventListener('click', () => { M.viewerAberto ? fecha3d() : abre3d(); });
       $('#btn-ar').addEventListener('click', abrePopTamanho);
     }
-    if (historico) history.pushState({ m: slug }, '', `/produto/${slug}/`);
-    setTimeout(() => $('#m-x').focus(), 60);
+    if (historico && !p.local) history.pushState({ m: slug }, '', `/produto/${slug}/`);
+    setTimeout(() => { const x = $('#m-x'); if (x) x.focus(); }, 60);
   }
   function atualizaProduto() {
     const { p, op, qty } = M, o = p.opcoes[op];
@@ -254,7 +283,7 @@
       if (!M || !M.mv) return;
       if (M.mv.canActivateAR) M.mv.activateAR(); else toast('Pelo computador você vê o modelo e as medidas. No celular, o botão abre a câmera.');
     });
-    setTimeout(() => $('.popt.on', pop).focus(), 50);
+    setTimeout(() => { const x = $('.popt.on', pop); if (x) x.focus(); }, 50);
   }
 
   /* ---------- 3D + AR (carregado só no clique) ---------- */

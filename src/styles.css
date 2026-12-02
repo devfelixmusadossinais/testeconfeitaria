@@ -299,3 +299,5 @@ textarea:focus,input:focus,select:focus{border-color:var(--berry);outline:none}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 .mright>*{flex-shrink:0}
+
+.cat-teste{background:var(--gold);color:var(--choco);text-align:center;padding:8px 14px;font-weight:700;font-size:.85rem;display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap}.cat-teste button{text-decoration:underline;font-weight:800}

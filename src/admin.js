@@ -8,18 +8,32 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ico = (n) => `<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
   const r2 = (n) => Math.round(n * 100) / 100;
-  const CAT = JSON.parse($('#cat-data').textContent); // [{slug,nome,opcoes:[{nome,preco}]}]
   const KEY = 'minha-doceria-admin-v2';
   const GCATS = ['Ingredientes', 'Embalagens', 'Gás e energia', 'Mão de obra', 'Entrega', 'Marketing', 'Taxas de pagamento', 'Aluguel e contas', 'Manutenção', 'Outros gastos'];
   const ICATS = ['Equipamentos', 'Site e marca', 'Estoque inicial', 'Reforma e estrutura', 'Outros investimentos'];
   const FREQ = { unico: 'Único', semanal: 'Semanal', quinzenal: 'Quinzenal', mensal: 'Mensal' };
   const PAG = ['Pix', 'Dinheiro', 'Cartão', 'Outro'];
-  let D = { pin: null, vendas: [], gastos: [], invest: [], custos: {}, ingredientes: [], receitas: [] };
+  let D = { pin: null, vendas: [], gastos: [], invest: [], custos: {}, ingredientes: [], receitas: [], produtos: [], categorias: [] };
   try { const r = localStorage.getItem(KEY); if (r) D = Object.assign(D, JSON.parse(r)); else { const v1 = JSON.parse(localStorage.getItem('minha-doceria-admin-v1') || 'null'); if (v1 && v1.pin) D.pin = v1.pin; } } catch (e) { /* sem persistência */ }
   const salvar = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { toast('Não foi possível salvar neste navegador.'); } };
   let tt; const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); };
   let idc = Math.max(0, ...D.vendas.map((x) => x.id), ...D.gastos.map((x) => x.id), ...D.invest.map((x) => x.id));
   const novoId = () => { idc = Math.max(idc + 1, Date.now()); return idc; };
+
+  /* ---------- catálogo (produtos): a fonte única dos produtos do negócio ---------- */
+  const SEED = JSON.parse($('#cat-data').textContent); // {produtos, categorias, complementos} do cardápio original
+  const slugify = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'produto';
+  function semeiaCatalogo() {
+    D.produtos = SEED.produtos.map((p) => ({ ...p, ativo: true, seed: true, opcoes: p.opcoes.map((o, i) => ({ ...o, id: 'o' + i })) }));
+    D.categorias = [...SEED.categorias];
+  }
+  if (!Array.isArray(D.produtos) || !D.produtos.length) semeiaCatalogo();
+  if (!Array.isArray(D.categorias) || !D.categorias.length) D.categorias = [...new Set(D.produtos.map((p) => p.categoria))];
+  const migra = (k) => (/\|\d+$/.test(k) ? k.replace(/\|(\d+)$/, '|o$1') : k); // vínculos antigos "slug|1" viram "slug|o1"
+  (D.receitas || []).forEach((r) => { r.vinculo = migra(r.vinculo || ''); });
+  D.custos = Object.fromEntries(Object.entries(D.custos || {}).map(([k, v]) => [migra(k), v]));
+  const P = () => D.produtos;
+  const pEf = (p, o) => r2(o.preco * (1 - (p.promo && p.promo.pct > 0 ? p.promo.pct : 0) / 100));
 
   /* ---------- datas ---------- */
   const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -163,25 +177,25 @@
     const t = { pago: 0, pendente: 0 }; lista.forEach((v) => { if (t[v.status] !== undefined) t[v.status] += v.valor; });
     el.innerHTML = `<h2>Vendas</h2><p class="sub">Lance cada venda do dia: produto, tamanho e quantidade. ${esc(rotuloPer())}.</p>
       <form class="fm" id="fv"><label>Data<input id="v-data" type="date" value="${HOJE()}" required></label>
-        <label class="wide">Produto<select id="v-prod">${CAT.map((p) => `<option value="${p.slug}">${esc(p.nome)}</option>`).join('')}<option value="">Outro (avulso)</option></select></label>
+        <label class="wide">Produto<select id="v-prod">${P().filter((p) => p.ativo !== false).map((p) => `<option value="${p.slug}">${esc(p.nome)}</option>`).join('') || '<option value="">Cadastre na aba Produtos</option>'}</select></label>
         <label>Tamanho<select id="v-tam"></select></label><label>Qtd<input id="v-qtd" type="number" min="1" step="1" value="1" required></label>
         <label>Valor total (R$)<input id="v-val" type="number" min="0.01" step="0.01" required></label>
         <label>Pagamento<select id="v-pag">${PAG.map((p) => `<option>${p}</option>`).join('')}</select></label>
         <label>Situação<select id="v-st"><option value="pago">Pago</option><option value="pendente">Encomenda (a receber)</option><option value="cancelado">Cancelado</option></select></label>
-        <label class="wide" id="v-av" hidden>Nome do item avulso<input id="v-nome" maxlength="60" placeholder="Ex.: bolo personalizado"></label>
         <label class="full"><button class="btn btn-primary" type="submit">${ico('plus')}Lançar venda</button></label></form>
       ${lista.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Data</th><th>Produto</th><th class="v">Qtd</th><th>Pagamento</th><th>Situação</th><th class="v">Valor</th><th></th></tr></thead><tbody>${lista.map((v) => `<tr><td>${fmtD(v.data)}</td><td>${esc(v.produto)}${v.opcao ? ` · ${esc(v.opcao)}` : ''}</td><td class="v">${v.qtd}</td><td>${esc(v.pagamento)}</td><td><select data-st="${v.id}" aria-label="Situação">${[['pago', 'Pago'], ['pendente', 'A receber'], ['cancelado', 'Cancelado']].map(([k, n]) => `<option value="${k}"${v.status === k ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td class="v">${brl(v.valor)}</td><td><button type="button" class="del" data-del="${v.id}" aria-label="Apagar venda">${ico('trash')}</button></td></tr>`).join('')}</tbody><tfoot><tr><td colspan="5">Pago no período</td><td class="v">${brl(t.pago)}</td><td></td></tr>${t.pendente ? `<tr><td colspan="5">A receber</td><td class="v">${brl(t.pendente)}</td><td></td></tr>` : ''}</tfoot></table></div>` : '<div class="vazio-a card2"><p>Nenhuma venda neste período.</p></div>'}`;
     const prod = $('#v-prod'), tam = $('#v-tam'), qtd = $('#v-qtd'), val = $('#v-val'); let manual = false;
-    const atual = () => CAT.find((p) => p.slug === prod.value);
-    const preenche = () => { const p = atual(); $('#v-av').hidden = !!p; tam.disabled = !p; tam.innerHTML = p ? p.opcoes.map((o, i) => `<option value="${i}">${esc(o.nome)} · ${brl(o.preco)}</option>`).join('') : '<option>—</option>'; auto(); };
-    const auto = () => { const p = atual(); if (p && !manual) val.value = r2(p.opcoes[+tam.value || 0].preco * (+qtd.value || 1)); };
+    const atual = () => P().find((p) => p.slug === prod.value);
+    const preenche = () => { const p = atual(); tam.disabled = !p; tam.innerHTML = p ? p.opcoes.map((o, i) => `<option value="${i}">${esc(o.nome)} · ${brl(pEf(p, o))}</option>`).join('') : '<option>—</option>'; auto(); };
+    const auto = () => { const p = atual(); if (p && !manual) val.value = r2(pEf(p, p.opcoes[+tam.value || 0]) * (+qtd.value || 1)); };
     prod.addEventListener('change', () => { manual = false; preenche(); }); tam.addEventListener('change', () => { manual = false; auto(); }); qtd.addEventListener('input', () => { manual = false; auto(); }); val.addEventListener('input', () => { manual = true; });
     preenche();
     $('#fv').addEventListener('submit', (e) => {
       e.preventDefault(); const p = atual(), q = Math.max(1, parseInt(qtd.value, 10) || 1), v = parseFloat(val.value);
+      if (!p) { toast('Cadastre o produto na aba Produtos primeiro.'); return; }
       if (!(v > 0)) return;
-      const i = p ? +tam.value : 0, cu = p ? custoUnit(p.slug, i) || 0 : 0;
-      D.vendas.push({ id: novoId(), data: $('#v-data').value, slug: p ? p.slug : '', produto: p ? p.nome : ($('#v-nome').value.trim() || 'Item avulso'), opcao: p ? p.opcoes[i].nome : '', qtd: q, valor: r2(v), custo: r2(cu * q), status: $('#v-st').value, pagamento: $('#v-pag').value });
+      const i = +tam.value, cu = custoUnit(p.slug, p.opcoes[i].id) || 0;
+      D.vendas.push({ id: novoId(), data: $('#v-data').value, slug: p ? p.slug : '', produto: p.nome, opcao: p ? p.opcoes[i].nome : '', qtd: q, valor: r2(v), custo: r2(cu * q), status: $('#v-st').value, pagamento: $('#v-pag').value });
       salvar(); toast('Venda lançada'); vVendas();
     });
     $$('[data-st]', el).forEach((s) => s.addEventListener('change', () => { D.vendas.find((v) => v.id === +s.dataset.st).status = s.value; salvar(); vVendas(); }));
@@ -226,6 +240,145 @@
     $$('[data-del]', el).forEach((b) => b.addEventListener('click', () => { D.invest = D.invest.filter((i) => i.id !== +b.dataset.del); salvar(); toast('Investimento apagado'); vInvest(); }));
   }
 
+  /* ---------- Produtos (catálogo no estilo CMS) ---------- */
+  // Protótipo: tudo no navegador. No Supabase isso vira tabelas (produtos, opcoes, fotos no Storage) e o "Publicar" vira um build no Netlify.
+  const PUB_KEY = 'minha-doceria-catalogo-v1';
+  let pe = null; // produto em edição (rascunho)
+  const publicado = () => { try { return JSON.parse(localStorage.getItem(PUB_KEY) || 'null'); } catch (e) { return null; } };
+  const semReceita = (p) => p.opcoes.filter((o) => !D.receitas.some((r) => r.vinculo === `${p.slug}|${o.id}`));
+  const fotoUrl = (f) => (f.url ? f.url : `/fotos/${f.src}-480.webp`);
+  const slugUnico = (nome) => { const b = slugify(nome); let s = b, n = 2; while (D.produtos.some((p) => p.slug === s)) s = `${b}-${n++}`; return s; };
+  const garanteCategoria = (c) => { if (c && !D.categorias.includes(c)) D.categorias.push(c); };
+  const paraSite = (p) => ({
+    slug: p.slug, nome: p.nome, categoria: p.categoria, descricao: p.descricao || '', destaque: p.destaque || null,
+    promo: p.promo && p.promo.pct > 0 ? { pct: p.promo.pct, rotulo: p.promo.rotulo || 'Promoção' } : null,
+    unidade: 'pessoas', padrao: 0, complementos: p.complementos || [], local: !p.seed,
+    fotos: (p.fotos || []).map((f) => (f.url ? { url: f.url, alt: f.alt || p.nome } : { src: f.src, alt: f.alt || p.nome })),
+    opcoes: p.opcoes.map((o) => ({ nome: o.nome, preco: pEf(p, o), de: p.promo && p.promo.pct > 0 ? o.preco : null, porcoes: o.porcoes || null, d: o.d || null, h: o.h || null, s: o.s || null })),
+    modelo: p.modelo || null,
+  });
+  function publicar() {
+    const ativos = D.produtos.filter((p) => p.ativo !== false);
+    const cat = { versao: 1, publicadoEm: new Date().toISOString(), categorias: D.categorias.filter((c) => ativos.some((p) => p.categoria === c)), produtos: ativos.map(paraSite) };
+    try { localStorage.setItem(PUB_KEY, JSON.stringify(cat)); toast('Publicado neste navegador. Abra o site para ver.'); } catch (e) { toast('Não coube no armazenamento do navegador. Use menos fotos ou fotos menores.'); }
+  }
+  function reduzFoto(file) {
+    return new Promise((ok, erro) => {
+      const rd = new FileReader(); rd.onerror = erro;
+      rd.onload = () => { const im = new Image(); im.onerror = erro; im.onload = () => { const k = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.78)); }; im.src = rd.result; };
+      rd.readAsDataURL(file);
+    });
+  }
+  const vizinho = (p, dir) => { const mesmos = D.produtos.filter((x) => x.categoria === p.categoria), i = mesmos.indexOf(p); return mesmos[i + dir] || null; };
+  function troca(a, b) { const i = D.produtos.indexOf(a), j = D.produtos.indexOf(b); D.produtos[i] = b; D.produtos[j] = a; }
+
+  function vProdutos() {
+    const el = $('#v-produtos'); if (pe) return editorProduto(el);
+    const pub = publicado(), grupos = D.categorias.map((c) => ({ c, itens: D.produtos.filter((p) => p.categoria === c) })).filter((g) => g.itens.length);
+    el.innerHTML = `<h2>Produtos do cardápio</h2>
+      <p class="sub">É aqui que o produto nasce: nome, fotos, tamanhos e preços. Depois ele aparece em Vendas e em Receitas (sem dados, esperando você preencher o custo). Arraste para mudar a ordem, esconda o que acabou e clique em Publicar para ver no site.</p>
+      <div class="btn-row" style="margin:0 0 14px"><button type="button" class="btn btn-primary" id="pr-novo">${ico('plus')}Adicionar produto</button><button type="button" class="btn btn-ghost" id="pr-pub">${ico('check')}Publicar no site</button>${pub ? '<a class="btn btn-ghost" href="/" target="_blank" rel="noopener">Abrir o site</a><button type="button" class="btn btn-ghost" id="pr-orig">Voltar ao catálogo original</button>' : '<a class="btn btn-ghost" href="/" target="_blank" rel="noopener">Abrir o site</a>'}</div>
+      <p class="aviso" style="margin-bottom:18px">${ico('info')}<span>${pub ? `O site está mostrando o catálogo editado aqui (publicado em ${new Date(pub.publicadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}). Protótipo: vale só neste navegador. Com o Supabase, o Publicar vai para todos os visitantes.` : 'O site está mostrando o catálogo original. Depois de editar, clique em Publicar. Protótipo: vale só neste navegador.'}</span></p>
+      ${grupos.map((g) => `<h3 class="gh">${esc(g.c)} <small>${g.itens.length}</small></h3><div class="plist" data-cat="${esc(g.c)}">${g.itens.map((p) => { const sr = semReceita(p), ef = p.opcoes.map((o) => pEf(p, o)); return `
+        <div class="prow${p.ativo === false ? ' off' : ''}" draggable="true" data-slug="${esc(p.slug)}"><span class="grip" aria-hidden="true"></span>
+          <div class="pth">${p.fotos && p.fotos[0] ? `<img src="${esc(fotoUrl(p.fotos[0]))}" alt="" loading="lazy">` : '<span>sem foto</span>'}</div>
+          <div class="pin"><b>${esc(p.nome)}</b><small>${p.opcoes.length} ${p.opcoes.length === 1 ? 'tamanho' : 'tamanhos'} · a partir de ${brl(Math.min(...ef))}</small>
+            <div class="pbadges">${p.ativo === false ? '<span class="pill cancelado">oculto no site</span>' : ''}${p.modelo ? '<span class="pill fixo">3D</span>' : ''}${p.promo && p.promo.pct > 0 ? `<span class="pill unico">-${p.promo.pct}%</span>` : ''}${sr.length ? `<span class="pill pendente">${sr.length} sem receita</span>` : '<span class="pill pago">com receita</span>'}</div></div>
+          <div class="pact"><button type="button" class="ib" data-up="${esc(p.slug)}" aria-label="Subir ${esc(p.nome)}">${ico('arrow')}</button><button type="button" class="ib dn" data-down="${esc(p.slug)}" aria-label="Descer ${esc(p.nome)}">${ico('arrow')}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-vis="${esc(p.slug)}">${p.ativo === false ? 'Mostrar' : 'Ocultar'}</button><button type="button" class="btn btn-ghost btn-sm" data-edit="${esc(p.slug)}">Editar</button></div></div>`; }).join('')}</div>`).join('')}
+      <div class="card2" style="margin-top:22px"><h3>Categorias</h3><p class="sub" style="margin:0 0 10px">A ordem aqui é a ordem das abas no site.</p>
+        <div class="clist">${D.categorias.map((c, i) => { const n = D.produtos.filter((p) => p.categoria === c).length; return `<div class="crow"><b>${esc(c)}</b><small>${n} ${n === 1 ? 'produto' : 'produtos'}</small><span class="pact"><button type="button" class="ib" data-cup="${i}" aria-label="Subir categoria ${esc(c)}">${ico('arrow')}</button><button type="button" class="ib dn" data-cdn="${i}" aria-label="Descer categoria ${esc(c)}">${ico('arrow')}</button>${n ? '' : `<button type="button" class="del" data-crm="${i}" aria-label="Apagar categoria ${esc(c)}">${ico('trash')}</button>`}</span></div>`; }).join('')}</div>
+        <form id="fcat" style="display:flex;gap:8px;margin-top:12px"><input id="cat-nome" maxlength="40" placeholder="Nova categoria" aria-label="Nova categoria" style="height:44px;border-radius:99px;border:2px solid var(--line);padding:0 16px;flex:1;min-width:0"><button class="btn btn-ghost btn-sm" type="submit">Adicionar</button></form></div>
+      <div class="card2" style="margin-top:16px"><h3>Restaurar</h3><p class="sub" style="margin:0 0 10px">Volta o catálogo do admin para o original do site (apaga os produtos criados aqui). Vendas e receitas continuam.</p><button type="button" class="btn btn-ghost btn-sm" id="pr-rest">Restaurar catálogo original</button></div>`;
+    $('#pr-novo', el).addEventListener('click', () => { pe = novoProduto(); vProdutos(); });
+    $('#pr-pub', el).addEventListener('click', () => { publicar(); vProdutos(); });
+    const og = $('#pr-orig', el); if (og) og.addEventListener('click', () => { localStorage.removeItem(PUB_KEY); toast('O site voltou ao catálogo original.'); vProdutos(); });
+    const achaP = (s) => D.produtos.find((p) => p.slug === s);
+    $$('[data-edit]', el).forEach((b) => b.addEventListener('click', () => { pe = JSON.parse(JSON.stringify(achaP(b.dataset.edit))); vProdutos(); }));
+    $$('[data-vis]', el).forEach((b) => b.addEventListener('click', () => { const p = achaP(b.dataset.vis); p.ativo = p.ativo === false; salvar(); vProdutos(); }));
+    $$('[data-up]', el).forEach((b) => b.addEventListener('click', () => { const p = achaP(b.dataset.up), v = vizinho(p, -1); if (v) { troca(p, v); salvar(); vProdutos(); } }));
+    $$('[data-down]', el).forEach((b) => b.addEventListener('click', () => { const p = achaP(b.dataset.down), v = vizinho(p, 1); if (v) { troca(p, v); salvar(); vProdutos(); } }));
+    // arrastar e soltar dentro da mesma categoria
+    let arr = null;
+    $$('.prow', el).forEach((row) => {
+      row.addEventListener('dragstart', (e) => { arr = achaP(row.dataset.slug); row.classList.add('arrastando'); if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', row.dataset.slug); } });
+      row.addEventListener('dragend', () => { row.classList.remove('arrastando'); $$('.prow.alvo', el).forEach((x) => x.classList.remove('alvo')); });
+      row.addEventListener('dragover', (e) => { const alvo = achaP(row.dataset.slug); if (arr && alvo !== arr && alvo.categoria === arr.categoria) { e.preventDefault(); row.classList.add('alvo'); } });
+      row.addEventListener('dragleave', () => row.classList.remove('alvo'));
+      row.addEventListener('drop', (e) => { e.preventDefault(); const alvo = achaP(row.dataset.slug); if (!arr || alvo === arr || alvo.categoria !== arr.categoria) return; D.produtos.splice(D.produtos.indexOf(arr), 1); D.produtos.splice(D.produtos.indexOf(alvo), 0, arr); arr = null; salvar(); toast('Ordem atualizada'); vProdutos(); });
+    });
+    $$('[data-cup]', el).forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.cup; if (i > 0) { [D.categorias[i - 1], D.categorias[i]] = [D.categorias[i], D.categorias[i - 1]]; salvar(); vProdutos(); } }));
+    $$('[data-cdn]', el).forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.cdn; if (i < D.categorias.length - 1) { [D.categorias[i + 1], D.categorias[i]] = [D.categorias[i], D.categorias[i + 1]]; salvar(); vProdutos(); } }));
+    $$('[data-crm]', el).forEach((b) => b.addEventListener('click', () => { D.categorias.splice(+b.dataset.crm, 1); salvar(); vProdutos(); }));
+    $('#fcat', el).addEventListener('submit', (e) => { e.preventDefault(); const n = $('#cat-nome').value.trim(); if (!n) return; if (D.categorias.some((c) => c.toLowerCase() === n.toLowerCase())) { toast('Essa categoria já existe.'); return; } D.categorias.push(n); salvar(); vProdutos(); });
+    const rs = $('#pr-rest', el); let armado = false;
+    rs.addEventListener('click', () => { if (!armado) { armado = true; rs.textContent = 'Clique de novo para restaurar'; setTimeout(() => { armado = false; rs.textContent = 'Restaurar catálogo original'; }, 4000); return; } semeiaCatalogo(); D.receitas.forEach((r) => { if (r.vinculo && !D.produtos.some((p) => p.opcoes.some((o) => `${p.slug}|${o.id}` === r.vinculo))) r.vinculo = ''; }); salvar(); toast('Catálogo restaurado'); vProdutos(); });
+  }
+
+  function novoProduto() { return { slug: '', nome: '', categoria: D.categorias[0] || 'Produtos', descricao: '', destaque: '', promo: null, fotos: [], opcoes: [{ id: 'o' + Date.now(), nome: '', porcoes: null, d: null, h: null, preco: 0 }], complementos: [], ativo: true, modelo: null, __novo: true }; }
+
+  function editorProduto(el) {
+    const p = pe;
+    el.innerHTML = `<h2>${p.__novo ? 'Novo produto' : 'Editar produto'}</h2>
+      <div class="fm" id="fp"><label class="wide">Nome do produto<input id="p-nome" maxlength="70" value="${esc(p.nome)}" placeholder="Ex.: Torta de maracujá"></label>
+        <label>Categoria<select id="p-cat">${D.categorias.map((c) => `<option${c === p.categoria ? ' selected' : ''}>${esc(c)}</option>`).join('')}<option value="__nova">+ Nova categoria…</option></select></label>
+        <label id="p-catn-w" hidden>Nome da nova categoria<input id="p-catn" maxlength="40"></label>
+        <label class="full">Descrição<textarea id="p-desc" maxlength="300" rows="3" placeholder="Conte o que leva e como é feito">${esc(p.descricao)}</textarea></label>
+        <label>Selo (opcional)<input id="p-dest" maxlength="24" value="${esc(p.destaque || '')}" placeholder="Ex.: Mais pedido"></label>
+        <label>Promoção (%)<input id="p-promo" type="number" min="0" max="90" step="1" value="${p.promo ? p.promo.pct : ''}" placeholder="0"></label>
+        <label>Nome da promoção<input id="p-prl" maxlength="30" value="${esc(p.promo ? p.promo.rotulo || '' : '')}" placeholder="Ex.: Semana do bolo"></label>
+        <label class="full chk"><input type="checkbox" id="p-ativo"${p.ativo !== false ? ' checked' : ''}> Visível no site</label></div>
+      <h2 style="font-size:1.2rem">Fotos</h2><div id="p-fotos" class="pfotos"></div>
+      <label class="btn btn-ghost btn-sm" style="cursor:pointer;display:inline-flex">${ico('plus')}Adicionar fotos<input id="p-up" type="file" accept="image/*" multiple hidden></label> <small class="mut">A primeira é a foto principal. Máximo de 6, reduzidas automaticamente.</small>
+      <h2 style="font-size:1.2rem">Tamanhos e preços</h2><div id="p-ops" class="rrows"></div>
+      <button type="button" class="btn btn-ghost btn-sm" id="p-addop">${ico('plus')}Adicionar tamanho</button>
+      <h2 style="font-size:1.2rem">Complementos sugeridos</h2>
+      <div class="chips">${SEED.complementos.map((c) => `<label class="chk2"><input type="checkbox" data-co="${esc(c.id)}"${(p.complementos || []).includes(c.id) ? ' checked' : ''}> ${esc(c.nome)}</label>`).join('')}</div>
+      ${p.modelo ? `<p class="aviso" style="margin-top:14px">${ico('cube')}<span>Este produto tem modelo 3D. O arquivo e a escala do AR são feitos pela equipe, por isso não aparecem para editar aqui.</span></p>` : ''}
+      <div class="btn-row"><button type="button" class="btn btn-primary" id="p-salva">${ico('check')}Salvar produto</button><button type="button" class="btn btn-ghost" id="p-cancela">Cancelar</button>${p.__novo ? '' : '<button type="button" class="btn btn-ghost" id="p-del">Excluir</button>'}</div>`;
+    const fotosUI = () => {
+      const box = $('#p-fotos', el);
+      box.innerHTML = p.fotos.length ? p.fotos.map((f, i) => `<div class="pf"><img src="${esc(fotoUrl(f))}" alt="Foto ${i + 1}">${i === 0 ? '<span class="pill pago">principal</span>' : ''}<div class="pfa"><button type="button" class="ib" data-fl="${i}" aria-label="Mover foto para trás">${ico('arrow')}</button><button type="button" class="ib dn" data-fr="${i}" aria-label="Mover foto para frente">${ico('arrow')}</button><button type="button" class="del" data-fx="${i}" aria-label="Remover foto">${ico('x')}</button></div></div>`).join('') : '<p class="sub" style="margin:0">Nenhuma foto ainda. Sem foto, o site mostra um espaço reservado.</p>';
+      $$('[data-fl]', box).forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.fl; if (i > 0) { [p.fotos[i - 1], p.fotos[i]] = [p.fotos[i], p.fotos[i - 1]]; fotosUI(); } }));
+      $$('[data-fr]', box).forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.fr; if (i < p.fotos.length - 1) { [p.fotos[i + 1], p.fotos[i]] = [p.fotos[i], p.fotos[i + 1]]; fotosUI(); } }));
+      $$('[data-fx]', box).forEach((b) => b.addEventListener('click', () => { p.fotos.splice(+b.dataset.fx, 1); fotosUI(); }));
+    };
+    const opsUI = () => {
+      const box = $('#p-ops', el);
+      box.innerHTML = p.opcoes.map((o, i) => `<div class="rrow op"><input data-on="${i}" maxlength="40" value="${esc(o.nome)}" placeholder="Nome (ex.: Médio)" aria-label="Nome do tamanho"><input data-os="${i}" type="number" min="1" step="1" value="${o.porcoes || ''}" placeholder="Serve" aria-label="Quantas pessoas serve"><input data-od="${i}" type="number" min="1" step="0.5" value="${o.d || ''}" placeholder="Ø cm" aria-label="Diâmetro em cm"><input data-oh="${i}" type="number" min="1" step="0.5" value="${o.h || ''}" placeholder="Altura cm" aria-label="Altura em cm"><input data-op="${i}" type="number" min="0.01" step="0.01" value="${o.preco || ''}" placeholder="Preço R$" aria-label="Preço em reais"><button type="button" class="del" data-orm="${i}" aria-label="Remover tamanho">${ico('trash')}</button></div>`).join('');
+      const bind = (a, k, num) => $$(`[data-${a}]`, box).forEach((inp) => inp.addEventListener('input', () => { const v = num ? (parseFloat(inp.value) || null) : inp.value; p.opcoes[+inp.dataset[a]][k] = v; }));
+      bind('on', 'nome', false); bind('os', 'porcoes', true); bind('od', 'd', true); bind('oh', 'h', true); bind('op', 'preco', true);
+      $$('[data-orm]', box).forEach((b) => b.addEventListener('click', () => { if (p.opcoes.length < 2) { toast('Deixe pelo menos um tamanho.'); return; } p.opcoes.splice(+b.dataset.orm, 1); opsUI(); }));
+    };
+    $('#p-nome', el).addEventListener('input', (e) => { p.nome = e.target.value; });
+    $('#p-desc', el).addEventListener('input', (e) => { p.descricao = e.target.value; });
+    $('#p-dest', el).addEventListener('input', (e) => { p.destaque = e.target.value; });
+    $('#p-cat', el).addEventListener('change', (e) => { p.categoria = e.target.value; $('#p-catn-w', el).hidden = e.target.value !== '__nova'; });
+    $('#p-up', el).addEventListener('change', async (e) => {
+      const arqs = [...e.target.files].filter((f) => f.type.startsWith('image/'));
+      for (const f of arqs) { if (p.fotos.length >= 6) { toast('Máximo de 6 fotos.'); break; } try { p.fotos.push({ url: await reduzFoto(f), alt: p.nome }); } catch (er) { toast('Não consegui ler essa imagem.'); } }
+      e.target.value = ''; fotosUI();
+    });
+    $('#p-addop', el).addEventListener('click', () => { p.opcoes.push({ id: 'o' + novoId(), nome: '', porcoes: null, d: null, h: null, preco: 0 }); opsUI(); });
+    $$('[data-co]', el).forEach((c) => c.addEventListener('change', () => { const s = new Set(p.complementos || []); c.checked ? s.add(c.dataset.co) : s.delete(c.dataset.co); p.complementos = [...s]; }));
+    $('#p-cancela', el).addEventListener('click', () => { pe = null; vProdutos(); });
+    $('#p-salva', el).addEventListener('click', () => {
+      let cat = $('#p-cat', el).value; if (cat === '__nova') cat = $('#p-catn', el).value.trim();
+      const pct = parseFloat($('#p-promo', el).value) || 0, ops = p.opcoes.filter((o) => (o.nome || '').trim() || o.preco > 0);
+      if (!p.nome.trim()) { toast('Dê um nome ao produto.'); return; }
+      if (!cat) { toast('Escolha ou crie uma categoria.'); return; }
+      if (!ops.length || ops.some((o) => !(o.nome || '').trim() || !(o.preco > 0))) { toast('Cada tamanho precisa de nome e preço.'); return; }
+      garanteCategoria(cat);
+      const base = { ...p, nome: p.nome.trim(), categoria: cat, descricao: (p.descricao || '').trim(), destaque: (p.destaque || '').trim() || null, ativo: $('#p-ativo', el).checked, promo: pct > 0 ? { pct, rotulo: $('#p-prl', el).value.trim() || 'Promoção' } : null, opcoes: ops.map((o) => ({ ...o, nome: o.nome.trim(), preco: r2(o.preco) })) };
+      delete base.__novo;
+      if (p.__novo) { base.slug = slugUnico(base.nome); base.seed = false; D.produtos.push(base); }
+      else { const i = D.produtos.findIndex((x) => x.slug === p.slug); const velho = D.produtos[i]; D.produtos[i] = { ...velho, ...base, slug: velho.slug }; D.receitas.forEach((r) => { if (r.vinculo.startsWith(velho.slug + '|') && !base.opcoes.some((o) => `${velho.slug}|${o.id}` === r.vinculo)) r.vinculo = ''; }); }
+      salvar(); pe = null; toast(p.__novo ? 'Produto criado. Já aparece em Vendas e em Receitas.' : 'Produto salvo.'); vProdutos();
+    });
+    const del = $('#p-del', el); if (del) { let armado = false; del.addEventListener('click', () => { if (!armado) { armado = true; del.textContent = 'Clique de novo para excluir'; setTimeout(() => { armado = false; del.textContent = 'Excluir'; }, 4000); return; } D.receitas.forEach((r) => { if (r.vinculo.startsWith(p.slug + '|')) r.vinculo = ''; }); D.produtos = D.produtos.filter((x) => x.slug !== p.slug); salvar(); pe = null; toast('Produto excluído. O histórico de vendas continua.'); vProdutos(); }); }
+    fotosUI(); opsUI();
+  }
+
   /* ---------- Ingredientes e receitas ---------- */
   // Modelo de dados (já pensado em tabelas para migrar ao Supabase): ingredientes {id, nome, qtd, un, preco, historico[]}; receitas {id, nome, vinculo, rendimento, preco, itens[{ing, qtd}], outros[{desc, valor}]}.
   const UNID = { kg: ['g', 1000], g: ['g', 1], L: ['ml', 1000], ml: ['ml', 1], un: ['un', 1] };
@@ -239,13 +392,13 @@
     const outros = (r.outros || []).reduce((a, o) => a + (+o.valor || 0), 0), total = ing + outros, rend = Math.max(1, +r.rendimento || 1), un = total / rend, preco = +r.preco || 0, margem = preco - un;
     return { ing, outros, total, un, margem, pct: preco > 0 ? (margem / preco) * 100 : 0 };
   }
-  function custoUnit(slug, i) { const r = D.receitas.find((x) => x.vinculo === `${slug}|${i}`); return r ? r2(custoReceita(r).un) : D.custos[`${slug}|${i}`]; }
+  function custoUnit(slug, oid) { const r = D.receitas.find((x) => x.vinculo === `${slug}|${oid}`); return r ? r2(custoReceita(r).un) : D.custos[`${slug}|${oid}`]; }
   function vendidas(r) {
-    if (!r.vinculo) return 0; const [slug, i] = r.vinculo.split('|'), p = CAT.find((c) => c.slug === slug); if (!p || !p.opcoes[+i]) return 0;
-    return D.vendas.filter((v) => v.status === 'pago' && v.slug === slug && v.opcao === p.opcoes[+i].nome && v.data >= R.from && v.data <= R.to).reduce((a, v) => a + v.qtd, 0);
+    if (!r.vinculo) return 0; const [slug, oid] = r.vinculo.split('|'), p = P().find((c) => c.slug === slug), o = p && p.opcoes.find((x) => x.id === oid); if (!o) return 0;
+    return D.vendas.filter((v) => v.status === 'pago' && v.slug === slug && v.opcao === o.nome && v.data >= R.from && v.data <= R.to).reduce((a, v) => a + v.qtd, 0);
   }
   const margens = () => D.receitas.filter((x) => x.preco > 0).map((x) => ({ nome: x.nome, margem: custoReceita(x).margem, preco: +x.preco, vend: vendidas(x) }));
-  const vinculos = () => CAT.flatMap((p) => p.opcoes.map((o, i) => ({ v: `${p.slug}|${i}`, nome: `${p.nome} · ${o.nome}`, preco: o.preco })));
+  const vinculos = () => P().flatMap((p) => p.opcoes.map((o) => ({ v: `${p.slug}|${o.id}`, nome: `${p.nome} · ${o.nome}`, preco: pEf(p, o) })));
   const usadoEm = (id) => D.receitas.filter((r) => r.itens.some((it) => it.ing === id));
 
   /* Ingredientes */
@@ -292,6 +445,11 @@
       ${lista.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Receita</th><th>Item do cardápio</th><th class="v">Custo por item</th><th class="v">Preço de venda</th><th class="v">Sobra por item</th><th class="v">Vendidos (período)</th><th></th></tr></thead><tbody>${lista.map(({ x, c, vend }, i) => { const vc = vinculos().find((v) => v.v === x.vinculo); return `<tr><td><b>${esc(x.nome)}</b>${i === 0 && lista.length > 1 ? ' <span class="pill pago">mais lucrativa</span>' : ''}${i === lista.length - 1 && lista.length > 1 ? ' <span class="pill cancelado">menor sobra</span>' : ''}</td><td>${vc ? esc(vc.nome) : '<small>sem vínculo</small>'}</td><td class="v">${brl(c.un)}</td><td class="v">${x.preco > 0 ? brl(x.preco) : '—'}</td><td class="v">${x.preco > 0 ? `${brl(c.margem)} <small>(${pc(c.pct)})</small>` : '—'}</td><td class="v">${vend}</td><td><button type="button" class="btn btn-ghost btn-sm" data-ed="${x.id}">Editar</button></td></tr>`; }).join('')}</tbody></table></div>
         <div class="grid2"><div class="card2"><h3>Onde você ganha mais e menos</h3><ol class="ins">${[...lista].filter((l) => l.x.preco > 0).slice(0, 1).map((l) => `<li><span class="n">1</span><span><b>${esc(l.x.nome)}</b> deixa <b>${brl(l.c.margem)}</b> por item vendido. É a que mais rende.</span></li>`).join('')}${[...lista].filter((l) => l.x.preco > 0).slice(-1).filter(() => lista.length > 1).map((l) => `<li><span class="n">2</span><span><b>${esc(l.x.nome)}</b> deixa só <b>${brl(l.c.margem)}</b> por item. Cada R$ 1 que você tirar do custo (ou colocar no preço) vira R$ 1 de sobra.</span></li>`).join('')}</ol></div>
         <div class="card2"><h3>Ingredientes que mais pesam no custo</h3>${topIng.length ? `<div class="bars">${topIng.map(([n, v]) => `<div class="bar-row"><span>${esc(n)}</span><div class="tr"><i style="width:${(v / topIng[0][1]) * 100}%"></i></div><b>${brl(v)}</b></div>`).join('')}</div><p class="sub" style="margin:12px 0 0">${ponderado ? 'Somado pelas vendas do período, por receita vinculada ao cardápio.' : 'Soma do custo por item de cada receita (sem vendas vinculadas no período).'}</p>` : '<p class="sub">Sem ingredientes nas receitas ainda.</p>'}</div></div>` : '<div class="vazio-a card2">' + ico('cake') + '<p>Nenhuma receita ainda. Clique em “Adicionar receita” para montar a primeira.</p></div>'}`;
+    const pend = vinculos().filter((v) => !D.receitas.some((r) => r.vinculo === v.v) && (P().find((p) => p.slug === v.v.split('|')[0]) || {}).ativo !== false);
+    if (pend.length) {
+      el.insertAdjacentHTML('beforeend', `<div class="card2" style="margin-top:16px"><h3>Aguardando receita (${pend.length})</h3><p class="sub" style="margin:0 0 10px">Itens do cardápio que ainda não têm custo. Preencha a receita para ver a margem de cada um.</p><div class="tw" style="box-shadow:none;margin-top:0"><table class="tbl"><tbody>${pend.map((v) => `<tr><td>${esc(v.nome)} <span class="pill pendente">sem dados</span></td><td class="v">${brl(v.preco)}</td><td style="text-align:right"><button type="button" class="btn btn-ghost btn-sm" data-pre="${esc(v.v)}">Preencher receita</button></td></tr>`).join('')}</tbody></table></div></div>`);
+      $$('[data-pre]', el).forEach((b) => b.addEventListener('click', () => { const v = vinculos().find((x) => x.v === b.dataset.pre); ed = { ...novaReceita(), vinculo: v.v, nome: v.nome, preco: v.preco }; vReceitas(); }));
+    }
     $('#r-nova').addEventListener('click', () => { ed = novaReceita(); vReceitas(); });
     $$('[data-ed]', el).forEach((b) => b.addEventListener('click', () => { ed = JSON.parse(JSON.stringify(D.receitas.find((x) => x.id === +b.dataset.ed))); ed.alvo = 40; vReceitas(); }));
   }
@@ -300,7 +458,8 @@
     const r = ed, novo = !r.id, ings = () => [...D.ingredientes].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     el.innerHTML = `<h2>${novo ? 'Nova receita' : 'Editar receita'}</h2>
       <div class="fm" id="fr"><label class="wide">Nome da receita<input id="r-nome" maxlength="70" value="${esc(r.nome)}" placeholder="Ex.: Naked cake médio"></label>
-        <label class="wide">Item do cardápio (opcional)<select id="r-vinc"><option value="">Sem vínculo</option>${vinculos().map((v) => `<option value="${v.v}"${r.vinculo === v.v ? ' selected' : ''}>${esc(v.nome)}</option>`).join('')}</select></label>
+        <label class="wide">Item do cardápio (opcional)<select id="r-vinc"><option value="">Sem vínculo</option>${vinculos().map((v) => `<option value="${v.v}"${r.vinculo === v.v ? ' selected' : ''}>${esc(v.nome)}</option>`).join('')}<option value="__novo"${r.vinculo === '__novo' ? ' selected' : ''}>+ Criar como produto novo no cardápio</option></select></label>
+        <label class="wide" id="r-catw"${r.vinculo === '__novo' ? '' : ' hidden'}>Categoria do novo produto<select id="r-cat">${D.categorias.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>
         <label>Rende quantos itens vendáveis<input id="r-rend" type="number" min="1" step="1" value="${r.rendimento}"></label>
         <label>Preço de venda de cada item (R$)<input id="r-preco" type="number" min="0" step="0.01" value="${r.preco || ''}"></label></div>
       <h2 style="font-size:1.2rem">Ingredientes</h2><div id="r-itens" class="rrows"></div>
@@ -343,7 +502,7 @@
     }
     $('#r-nome', el).addEventListener('input', (e) => { r.nome = e.target.value; });
     $('#r-vinc', el).addEventListener('change', (e) => {
-      r.vinculo = e.target.value; const v = vinculos().find((x) => x.v === r.vinculo);
+      r.vinculo = e.target.value; $('#r-catw', el).hidden = r.vinculo !== '__novo'; const v = vinculos().find((x) => x.v === r.vinculo);
       if (v) { if (!r.nome.trim()) { r.nome = v.nome; $('#r-nome', el).value = r.nome; } if (!(r.preco > 0)) { r.preco = v.preco; $('#r-preco', el).value = r.preco; } } resumo();
     });
     $('#r-rend', el).addEventListener('input', (e) => { r.rendimento = Math.max(1, parseFloat(e.target.value) || 1); resumo(); });
@@ -355,11 +514,19 @@
       const itens = r.itens.filter((x) => x.ing && ingPorId(x.ing));
       if (!r.nome.trim()) { toast('Dê um nome para a receita.'); return; }
       if (!itens.length && !r.outros.some((o) => o.valor > 0)) { toast('Adicione pelo menos um ingrediente ou custo.'); return; }
-      const outra = r.vinculo && D.receitas.find((x) => x.vinculo === r.vinculo && x.id !== r.id);
+      let vinc = r.vinculo, criou = false;
+      if (vinc === '__novo') {
+        if (!(+r.preco > 0)) { toast('Informe o preço de venda para criar o produto no cardápio.'); return; }
+        const cat = $('#r-cat', el).value, slug = slugUnico(r.nome.trim());
+        garanteCategoria(cat);
+        D.produtos.push({ slug, nome: r.nome.trim(), categoria: cat, descricao: '', destaque: null, promo: null, fotos: [], opcoes: [{ id: 'o0', nome: 'Único', porcoes: null, d: null, h: null, preco: r2(+r.preco) }], complementos: [], ativo: true, modelo: null, seed: false });
+        vinc = `${slug}|o0`; criou = true;
+      }
+      const outra = vinc && D.receitas.find((x) => x.vinculo === vinc && x.id !== r.id);
       if (outra) { toast(`O item do cardápio já está ligado à receita “${outra.nome}”.`); return; }
-      const limpo = { id: r.id || novoId(), nome: r.nome.trim(), vinculo: r.vinculo, rendimento: Math.max(1, +r.rendimento || 1), preco: r2(+r.preco || 0), itens: itens.map((x) => ({ ing: x.ing, qtd: +x.qtd || 0 })), outros: r.outros.filter((o) => (o.desc || '').trim() || o.valor > 0).map((o) => ({ desc: (o.desc || '').trim(), valor: +o.valor || 0 })) };
+      const limpo = { id: r.id || novoId(), nome: r.nome.trim(), vinculo: vinc, rendimento: Math.max(1, +r.rendimento || 1), preco: r2(+r.preco || 0), itens: itens.map((x) => ({ ing: x.ing, qtd: +x.qtd || 0 })), outros: r.outros.filter((o) => (o.desc || '').trim() || o.valor > 0).map((o) => ({ desc: (o.desc || '').trim(), valor: +o.valor || 0 })) };
       const i = D.receitas.findIndex((x) => x.id === limpo.id); if (i >= 0) D.receitas[i] = limpo; else D.receitas.push(limpo);
-      salvar(); ed = null; toast('Receita salva'); vReceitas();
+      salvar(); ed = null; toast(criou ? 'Receita salva e produto criado. Já aparece em Produtos e em Vendas.' : 'Receita salva'); vReceitas();
     });
     const dup = $('#r-dup', el); if (dup) dup.addEventListener('click', () => { ed = JSON.parse(JSON.stringify(r)); ed.id = null; ed.vinculo = ''; ed.nome = r.nome + ' (cópia)'; vReceitas(); });
     const del = $('#r-del', el); if (del) { let armado = false; del.addEventListener('click', () => { if (!armado) { armado = true; del.textContent = 'Clique de novo para excluir'; setTimeout(() => { armado = false; del.textContent = 'Excluir'; }, 4000); return; } D.receitas = D.receitas.filter((x) => x.id !== r.id); salvar(); ed = null; toast('Receita excluída'); vReceitas(); }); }
@@ -379,7 +546,7 @@
     const csv = (cab, linhas) => cab.join(';') + '\n' + linhas.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\n');
     $('#d-csv').addEventListener('click', () => baixa('vendas.csv', 'text/csv', csv(['data', 'produto', 'tamanho', 'qtd', 'valor', 'pagamento', 'situacao'], D.vendas.map((v) => [v.data, v.produto, v.opcao, v.qtd, String(v.valor).replace('.', ','), v.pagamento, v.status]))));
     $('#d-csv2').addEventListener('click', () => baixa('gastos.csv', 'text/csv', csv(['data_inicio', 'descricao', 'categoria', 'valor', 'frequencia'], D.gastos.map((g) => [g.data, g.descricao, g.categoria, String(g.valor).replace('.', ','), g.rec || 'unico']))));
-    $('#d-json').addEventListener('click', () => baixa('minha-doceria-financeiro.json', 'application/json', JSON.stringify({ versao: 3, vendas: D.vendas, gastos: D.gastos, invest: D.invest, custos: D.custos, ingredientes: D.ingredientes, receitas: D.receitas }, null, 1)));
+    $('#d-json').addEventListener('click', () => baixa('minha-doceria-financeiro.json', 'application/json', JSON.stringify({ versao: 3, vendas: D.vendas, gastos: D.gastos, invest: D.invest, custos: D.custos, ingredientes: D.ingredientes, receitas: D.receitas, produtos: D.produtos, categorias: D.categorias }, null, 1)));
     $('#d-imp').addEventListener('change', async (e) => {
       try {
         const o = JSON.parse(await e.target.files[0].text()); let n = 0;
@@ -387,6 +554,8 @@
         for (const g of o.gastos || []) { if (!g.data || !(g.valor > 0)) continue; D.gastos.push({ id: novoId(), data: g.data, descricao: g.descricao || 'Gasto', categoria: g.categoria || 'Outros gastos', valor: +g.valor, rec: g.rec || 'unico' }); n++; }
         for (const i of o.invest || []) { if (!i.data || !(i.valor > 0)) continue; D.invest.push({ id: novoId(), data: i.data, descricao: i.descricao || 'Investimento', categoria: i.categoria || 'Outros investimentos', valor: +i.valor }); n++; }
         Object.assign(D.custos, o.custos || {});
+        for (const c of o.categorias || []) if (!D.categorias.includes(c)) D.categorias.push(c);
+        for (const pr of o.produtos || []) { if (!pr.slug || D.produtos.some((x) => x.slug === pr.slug) || !Array.isArray(pr.opcoes) || !pr.opcoes.length) continue; D.produtos.push({ ...pr, seed: false, ativo: pr.ativo !== false }); garanteCategoria(pr.categoria); n++; }
         const mapa = {};
         for (const g of o.ingredientes || []) { if (!g.nome || !(g.preco > 0) || !(g.qtd > 0)) continue; const novo = novoId(); mapa[g.id] = novo; D.ingredientes.push({ id: novo, nome: g.nome, qtd: +g.qtd, un: ['g', 'ml', 'un'].includes(g.un) ? g.un : 'g', preco: +g.preco, historico: g.historico || [] }); n++; }
         for (const r of o.receitas || []) { if (!r.nome) continue; D.receitas.push({ id: novoId(), nome: r.nome, vinculo: r.vinculo || '', rendimento: Math.max(1, +r.rendimento || 1), preco: +r.preco || 0, itens: (r.itens || []).filter((it) => mapa[it.ing]).map((it) => ({ ing: mapa[it.ing], qtd: +it.qtd || 0 })), outros: r.outros || [] }); n++; }
@@ -403,21 +572,21 @@
     if (temDados()) { toast('Já existem dados. Apague tudo antes de carregar o exemplo.'); return; }
     let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const t = HOJE(), inicio = addD(t, -89);
-    const pesos = [['naked-cake-morango', 3], ['brigadeiro-gourmet', 4], ['bolo-chocolate-brigadeiro', 3], ['bolo-cenoura-chocolate', 2], ['cupcake-baunilha', 2], ['macarons-sortidos', 2], ['cookies-gotas', 2], ['torta-limao', 2], ['brownie-caseiro', 2], ['ovo-colher-gourmet', 1], ['kit-cake-pops', 1], ['caixa-presente-doces', 1]].filter(([s]) => CAT.some((p) => p.slug === s));
+    const pesos = [['naked-cake-morango', 3], ['brigadeiro-gourmet', 4], ['bolo-chocolate-brigadeiro', 3], ['bolo-cenoura-chocolate', 2], ['cupcake-baunilha', 2], ['macarons-sortidos', 2], ['cookies-gotas', 2], ['torta-limao', 2], ['brownie-caseiro', 2], ['ovo-colher-gourmet', 1], ['kit-cake-pops', 1], ['caixa-presente-doces', 1]].filter(([s]) => P().some((p) => p.slug === s));
     const soma = pesos.reduce((a, [, w]) => a + w, 0);
     for (let d = 0; d < 90; d++) {
       const data = addD(inicio, d), dow = pd(data).getDay(), n = dow === 0 ? 0 : Math.floor(rnd() * 3) + (dow === 6 ? 2 : 1);
       for (let k = 0; k < n; k++) {
         let x = rnd() * soma, slug = pesos[0][0]; for (const [s, w] of pesos) { x -= w; if (x <= 0) { slug = s; break; } }
-        const p = CAT.find((c) => c.slug === slug), i = Math.min(p.opcoes.length - 1, Math.floor(rnd() * rnd() * p.opcoes.length * 1.4)), q = rnd() < .2 ? 2 : 1, st = rnd() < .04 ? 'cancelado' : (d > 84 && rnd() < .5 ? 'pendente' : 'pago');
-        D.vendas.push({ id: novoId(), data, slug, produto: p.nome, opcao: p.opcoes[i].nome, qtd: q, valor: r2(p.opcoes[i].preco * q), custo: r2(p.opcoes[i].preco * .38 * q), status: st, pagamento: PAG[Math.floor(rnd() * 3)] });
+        const p = P().find((c) => c.slug === slug), i = Math.min(p.opcoes.length - 1, Math.floor(rnd() * rnd() * p.opcoes.length * 1.4)), q = rnd() < .2 ? 2 : 1, st = rnd() < .04 ? 'cancelado' : (d > 84 && rnd() < .5 ? 'pendente' : 'pago');
+        D.vendas.push({ id: novoId(), data, slug, produto: p.nome, opcao: p.opcoes[i].nome, qtd: q, valor: r2(pEf(p, p.opcoes[i]) * q), custo: r2(pEf(p, p.opcoes[i]) * .38 * q), status: st, pagamento: PAG[Math.floor(rnd() * 3)] });
       }
     }
-    CAT.forEach((p) => p.opcoes.forEach((o, i) => { D.custos[`${p.slug}|${i}`] = r2(o.preco * (.34 + ((i * 7 + p.slug.length) % 9) / 100)); }));
+    P().forEach((p) => p.opcoes.forEach((o, i) => { D.custos[`${p.slug}|${o.id}`] = r2(pEf(p, o) * (.34 + ((i * 7 + p.slug.length) % 9) / 100)); }));
     const ing = (nome, qtd, un, preco) => { const g = { id: novoId(), nome, qtd, un, preco, historico: [{ data: addD(t, -60), preco: r2(preco * .94) }, { data: addD(t, -5), preco }] }; D.ingredientes.push(g); return g.id; };
     const I = { leite: ing('Leite condensado', 395, 'g', 7.5), creme: ing('Creme de leite', 200, 'g', 3.9), choc: ing('Chocolate em pó 50%', 200, 'g', 12), meio: ing('Chocolate meio amargo', 1000, 'g', 48), farinha: ing('Farinha de trigo', 1000, 'g', 5.5), acucar: ing('Açúcar', 1000, 'g', 4.8), ovos: ing('Ovos', 30, 'un', 21), manteiga: ing('Manteiga', 200, 'g', 14), leiteL: ing('Leite', 1000, 'ml', 5.2), morango: ing('Morango', 500, 'g', 14), fermento: ing('Fermento em pó', 100, 'g', 6), granulado: ing('Granulado', 150, 'g', 6.5), forminhas: ing('Forminhas', 100, 'un', 8), nozes: ing('Nozes', 100, 'g', 11) };
-    const precoCat = (slug, i) => { const p = CAT.find((c) => c.slug === slug); return p && p.opcoes[i] ? p.opcoes[i].preco : 0; };
-    const rec = (nome, slug, i, itens, outros) => { if (!CAT.some((c) => c.slug === slug)) return; D.receitas.push({ id: novoId(), nome, vinculo: `${slug}|${i}`, rendimento: 1, preco: precoCat(slug, i), itens: itens.map(([k, q]) => ({ ing: I[k], qtd: q })), outros }); };
+    const precoCat = (slug, i) => { const p = P().find((c) => c.slug === slug); return p && p.opcoes[i] ? pEf(p, p.opcoes[i]) : 0; };
+    const rec = (nome, slug, i, itens, outros) => { if (!P().some((c) => c.slug === slug)) return; D.receitas.push({ id: novoId(), nome, vinculo: `${slug}|${P().find((c) => c.slug === slug).opcoes[i].id}`, rendimento: 1, preco: precoCat(slug, i), itens: itens.map(([k, q]) => ({ ing: I[k], qtd: q })), outros }); };
     rec('Naked cake médio', 'naked-cake-morango', 1, [['farinha', 400], ['acucar', 300], ['ovos', 6], ['manteiga', 150], ['leiteL', 250], ['fermento', 15], ['creme', 400], ['leite', 395], ['morango', 500]], [{ desc: 'Caixa', valor: 3.5 }, { desc: 'Gás', valor: 4 }]);
     rec('Brigadeiro gourmet (100 un.)', 'brigadeiro-gourmet', 1, [['leite', 790], ['choc', 100], ['manteiga', 40], ['granulado', 150], ['forminhas', 100]], [{ desc: 'Gás', valor: 4 }, { desc: 'Tempo de produção', valor: 20 }]);
     rec('Brownie (caixa com 6)', 'brownie-caseiro', 1, [['meio', 200], ['acucar', 150], ['ovos', 3], ['manteiga', 120], ['farinha', 100], ['nozes', 100]], [{ desc: 'Caixa', valor: 2.5 }]);
@@ -438,7 +607,7 @@
     $$('.av').forEach((s) => { s.hidden = s.id !== 'v-' + atual; });
     $$('.an').forEach((b) => b.classList.toggle('on', b.dataset.v === atual));
     $('#bar-per').hidden = atual === 'dados' || atual === 'ingredientes';
-    ({ resumo: vResumo, vendas: vVendas, gastos: vGastos, invest: vInvest, ingredientes: vIngredientes, receitas: vReceitas, dados: vDados })[atual]();
+    ({ resumo: vResumo, vendas: vVendas, gastos: vGastos, invest: vInvest, produtos: vProdutos, ingredientes: vIngredientes, receitas: vReceitas, dados: vDados })[atual]();
   }
   $$('.an').forEach((b) => b.addEventListener('click', () => { atual = b.dataset.v; render(); }));
 })();

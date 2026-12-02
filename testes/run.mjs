@@ -208,10 +208,76 @@ for (const vp of vps) {
   console.log(`      impacto: ${toastTxt}`);
   ok(`${T} admin: atualizar preço mostra o impacto em R$ nas receitas`, /subiu R\$\s?2,00/.test(toastTxt));
   ok(`${T} admin: histórico de preço guardado`, await p.locator('details.hist').count() >= 1);
+  // produtos (catálogo estilo CMS)
+  await p.click('.an[data-v="produtos"]');
+  ok(`${T} admin/produtos: lista os 18 produtos do cardápio agrupados por categoria`, (await p.locator('#v-produtos .prow').count()) === 18);
+  await semEstouro('admin produtos');
+  await shot('14-admin-produtos');
+  await p.click('#pr-novo');
+  await p.fill('#p-nome', 'Torta de maracujá'); await p.selectOption('#p-cat', 'Tortas e sobremesas'); await p.fill('#p-desc', 'Base crocante e creme de maracujá.');
+  await p.setInputFiles('#p-up', 'public/fotos/ia-cookies-1-480.webp');
+  await p.waitForSelector('#p-fotos img');
+  ok(`${T} admin/produtos: foto enviada aparece no editor e fica como principal`, (await p.locator('#p-fotos img').count()) === 1 && /principal/.test(await p.locator('#p-fotos').innerText()));
+  await p.fill('[data-on="0"]', 'Inteira'); await p.fill('[data-os="0"]', '8'); await p.fill('[data-op="0"]', '80');
+  await p.click('#p-addop'); await p.fill('[data-on="1"]', 'Fatia'); await p.fill('[data-op="1"]', '12');
+  await shot('15-admin-editor-produto');
+  await semEstouro('admin editor de produto');
+  await p.click('#p-salva');
+  await p.waitForSelector('#pr-novo');
+  ok(`${T} admin/produtos: produto novo criado (19) e já nasce "sem receita"`, (await p.locator('#v-produtos .prow').count()) === 19 && /2 sem receita/.test(await p.locator('.prow', { hasText: 'Torta de maracujá' }).innerText()));
+  const ordem = async () => p.locator('.plist[data-cat="Tortas e sobremesas"] .prow').evaluateAll((rs) => rs.map((r) => r.dataset.slug));
+  const o1 = await ordem();
+  await p.locator('.prow[data-slug="torta-de-maracuja"] [data-up]').click();
+  const o2 = await ordem();
+  ok(`${T} admin/produtos: subir um posto muda a ordem`, o1[o1.length - 1] === 'torta-de-maracuja' && o2[o2.length - 2] === 'torta-de-maracuja', `${o1.join(',')} → ${o2.join(',')}`);
+  if (vp.nome === 'desktop') {
+    await p.locator('.prow[data-slug="torta-de-maracuja"]').dragTo(p.locator('.prow[data-slug="brownie-caseiro"]'));
+    const o3 = await ordem();
+    ok(`${T} admin/produtos: arrastar e soltar reordena`, o3.indexOf('torta-de-maracuja') < o3.indexOf('brownie-caseiro'), o3.join(','));
+  }
+  await p.click('.an[data-v="vendas"]');
+  ok(`${T} admin/vendas: produto criado em Produtos aparece para lançar venda (sem criar produto em Vendas)`, (await p.locator('#v-prod option').allInnerTexts()).includes('Torta de maracujá') && !/avulso/i.test(await p.locator('#v-vendas').innerText()));
+  await p.click('.an[data-v="receitas"]');
+  ok(`${T} admin/receitas: itens novos aparecem como "sem dados" esperando receita`, /Torta de maracujá · Inteira/.test(await p.locator('#v-receitas').innerText()) && /sem dados/.test(await p.locator('#v-receitas').innerText()));
+  await p.locator('tr', { hasText: 'Torta de maracujá · Inteira' }).locator('[data-pre]').click();
+  ok(`${T} admin/receitas: "Preencher receita" já vem ligada ao produto, com nome e preço`, (await p.inputValue('#r-nome')).includes('Torta de maracujá') && (await p.inputValue('#r-preco')) === '80' && (await p.inputValue('#r-vinc')).startsWith('torta-de-maracuja|'));
+  await p.click('#r-cancela');
+  // criar pela receita: o produto nasce no cardápio
+  await p.click('#r-nova');
+  await p.fill('#r-nome', 'Pavê de teste'); await p.selectOption('#r-vinc', '__novo'); await p.fill('#r-preco', '40');
+  ok(`${T} admin/receitas: "criar como produto novo" pede a categoria`, await p.locator('#r-catw').isVisible());
+  await p.click('#r-add-it'); await p.selectOption('[data-it="0"]', { label: 'Leite condensado' }); await p.fill('[data-q="0"]', '395');
+  await p.click('#r-salva'); await p.waitForSelector('#r-nova');
+  await p.click('.an[data-v="produtos"]');
+  ok(`${T} admin: receita criada gera o produto em Produtos`, /Pavê de teste/.test(await p.locator('#v-produtos').innerText()) && /com receita/.test(await p.locator('.prow', { hasText: 'Pavê de teste' }).innerText()));
+  await p.click('.an[data-v="vendas"]');
+  ok(`${T} admin: ... e em Vendas`, (await p.locator('#v-prod option').allInnerTexts()).includes('Pavê de teste'));
+  await p.click('.an[data-v="produtos"]');
+  await p.locator('.prow[data-slug="torta-de-maracuja"] [data-vis]').click();
+  ok(`${T} admin/produtos: ocultar marca o item e tira de Vendas`, /oculto no site/.test(await p.locator('.prow[data-slug="torta-de-maracuja"]').innerText()));
+  await p.click('.an[data-v="vendas"]');
+  ok(`${T} admin/vendas: produto oculto não aparece na lista de venda`, !(await p.locator('#v-prod option').allInnerTexts()).includes('Torta de maracujá'));
+  await p.click('.an[data-v="produtos"]');
+  await p.click('#pr-pub');
+  ok(`${T} admin/produtos: Publicar grava o catálogo para o site`, await p.evaluate(() => !!localStorage.getItem('minha-doceria-catalogo-v1')));
   await p.click('.an[data-v="dados"]');
   await semEstouro('admin dados');
   await p.click('#sair'); await p.fill('#pin', '0000'); await p.click('#gate-form button');
   ok(`${T} admin: PIN errado não entra`, await p.locator('#app').isHidden());
+  // ---- SITE lendo o catálogo publicado no admin (mesmo navegador) ----
+  await p.goto(BASE + '/', { waitUntil: 'networkidle' });
+  ok(`${T} site: mostra aviso de catálogo editado no admin`, await p.locator('.cat-teste').isVisible());
+  ok(`${T} site: produto criado pela receita aparece na vitrine`, await p.locator('.card[data-slug="pave-de-teste"]').count() >= 1);
+  ok(`${T} site: produto oculto não aparece`, await p.locator('.card[data-slug="torta-de-maracuja"]').count() === 0);
+  await shot('16-site-catalogo-editado');
+  await p.locator('.card[data-slug="pave-de-teste"] a').first().click();
+  await p.waitForSelector('.mbox');
+  ok(`${T} site: modal do produto novo abre com tamanho e preço`, /Pavê de teste/.test(await p.locator('.mbox h2').innerText()) && (await p.locator('#opts .opt').count()) === 1 && /R\$\s?40,00/.test(await p.locator('#opts').innerText()));
+  await p.keyboard.press('Escape');
+  await p.click('#cat-orig');
+  await p.waitForLoadState('networkidle');
+  ok(`${T} site: "Voltar ao original" restaura o cardápio`, await p.locator('.cat-teste').count() === 0 && await p.locator('.card').count() === 22);
+
 
   // ---- MARCA ----
   await p.goto(BASE + '/marca/', { waitUntil: 'networkidle' });
