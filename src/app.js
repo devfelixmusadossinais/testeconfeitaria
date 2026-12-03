@@ -51,7 +51,7 @@
 
   /* ---------- estado (localStorage com try/catch) ---------- */
   const KEY = 'minha-doceria-sacola-v1';
-  const vazio = () => ({ items: [], comps: {}, bump: false, mode: 'entrega', nome: '', data: '', hora: '', end: '', perfil: { nome: '', whats: '', end: '' } });
+  const vazio = () => ({ items: [], comps: {}, bump: false, appDesc: false, appUsado: false, mode: 'entrega', nome: '', data: '', hora: '', end: '', perfil: { nome: '', whats: '', end: '' } });
   let S = vazio();
   try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(vazio(), JSON.parse(raw)); } catch (e) { /* modo privado */ }
   const salvar = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignora */ } };
@@ -64,8 +64,9 @@
     const gratis = sub >= PED.frete_gratis_acima;
     const fee = S.mode === 'entrega' && sub > 0 && !gratis ? PED.taxa_entrega : 0;
     sub = Math.round(sub * 100) / 100;
-    const pix = Math.round(sub * PED.desconto_pix_pct) / 100;
-    return { sub, fee, pix, gratis, total: Math.round((sub + fee - pix) * 100) / 100 };
+    const app = S.appDesc && !S.appUsado && PED.app_desconto_pct ? Math.round(sub * PED.app_desconto_pct) / 100 : 0;
+    const pix = Math.round((sub - app) * PED.desconto_pix_pct) / 100;
+    return { sub, app, fee, pix, gratis, total: Math.round((sub - app + fee - pix) * 100) / 100 };
   };
   const qtdTotal = () => S.items.reduce((a, i) => a + i.qty, 0) + Object.values(S.comps).reduce((a, b) => a + b, 0) + (S.bump ? 1 : 0);
   const atualizaTopo = () => {
@@ -141,8 +142,10 @@
         <p class="nota">Encomendas com no mínimo ${PED.antecedencia_horas}h de antecedência.</p></div>`;
     foot.innerHTML = `<div class="row"><span>Subtotal</span><b>${brl(c.sub)}</b></div>
       <div class="row"><span>${S.mode === 'entrega' ? 'Entrega' : 'Retirada'}</span><b>${c.fee ? brl(c.fee) : 'grátis'}</b></div>
+      ${c.app ? `<div class="row app"><span>Desconto do app (${PED.app_desconto_pct}%)</span><b>− ${brl(c.app)}</b></div>` : ''}
       <div class="row pix"><span>Desconto Pix (${PED.desconto_pix_pct}%)</span><b>− ${brl(c.pix)}</b></div>
       <div class="row tot"><span>Total no Pix</span><span>${brl(c.total)}</span></div>
+      ${!S.appDesc && PED.app_desconto_pct && !(matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) ? `<button type="button" class="app-dica" id="cart-app">${ico('phone')}Instale o app e ganhe ${PED.app_desconto_pct}% neste pedido</button>` : ''}
       <button type="button" class="btn btn-wa" id="finaliza">${ico('whatsapp')}Enviar pedido no WhatsApp</button>
       <p class="nota">O pedido só é confirmado depois que você enviar a mensagem.</p>`;
     wireCart();
@@ -158,6 +161,7 @@
     const bind = (id, k) => { const el = $(id); if (el) el.addEventListener('input', () => { S[k] = el.value; salvar(); }); };
     bind('#f-nome', 'nome'); bind('#f-data', 'data'); bind('#f-hora', 'hora'); bind('#f-end', 'end');
     $('#finaliza').addEventListener('click', finaliza);
+    const ca = $('#cart-app'); if (ca) ca.addEventListener('click', () => { fechaCarrinho(); instalar(); });
   }
   function finaliza() {
     if (!S.items.length && !Object.keys(S.comps).length && !S.bump) return;
@@ -171,8 +175,9 @@
     if (S.mode === 'entrega') L.push(`Endereço: ${end}`);
     L.push(`Nome: ${nome}`);
     if (S.perfil.whats) L.push(`WhatsApp: ${S.perfil.whats}`);
-    L.push('', `Subtotal: ${brl(c.sub)}`, `Entrega: ${c.fee ? brl(c.fee) : 'grátis'}`, `Desconto Pix (${PED.desconto_pix_pct}%): − ${brl(c.pix)}`, `*Total no Pix: ${brl(c.total)}*`);
+    L.push('', `Subtotal: ${brl(c.sub)}`, `Entrega: ${c.fee ? brl(c.fee) : 'grátis'}`, ...(c.app ? [`Desconto do app (${PED.app_desconto_pct}%): − ${brl(c.app)}`] : []), `Desconto Pix (${PED.desconto_pix_pct}%): − ${brl(c.pix)}`, `*Total no Pix: ${brl(c.total)}*`);
     window.open(`https://wa.me/${DATA.whatsapp}?text=${encodeURIComponent(L.join('\n'))}`, '_blank', 'noopener');
+    if (c.app) { S.appUsado = true; salvar(); } // o desconto do app vale para o primeiro pedido
   }
 
   /* ---------- perfil ---------- */
@@ -467,6 +472,64 @@
   const heroEl = $('.hero');
   if (heroEl && 'IntersectionObserver' in window) new IntersectionObserver((es) => es.forEach((e) => heroEl.classList.toggle('fora', !e.isIntersecting))).observe(heroEl);
   if (heroEl && !reduce) { let raf = 0; addEventListener('scroll', () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; heroEl.style.setProperty('--sy', Math.min(scrollY, 900)); }); }, { passive: true }); }
+
+
+  /* ---------- app instalável (PWA) + desconto de instalação ---------- */
+  const APP_PCT = PED.app_desconto_pct || 0, APP_KEY = 'minha-doceria-app-v1';
+  let adiado = null; // evento beforeinstallprompt (instalação automática, quando o navegador permite)
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const lerApp = () => { try { return JSON.parse(localStorage.getItem(APP_KEY) || '{}'); } catch (e) { return {}; } };
+  const gravaApp = (o) => { try { localStorage.setItem(APP_KEY, JSON.stringify({ ...lerApp(), ...o })); } catch (e) { /* ignora */ } };
+  function liberaDesconto() {
+    if (!APP_PCT || S.appDesc) return;
+    S.appDesc = true; salvar(); toast(`App instalado! ${APP_PCT}% de desconto liberado no seu pedido.`);
+  }
+  function esconderBanner(lembrar) {
+    const b = $('#app-banner'); if (!b) return;
+    if (lembrar) gravaApp({ fechadoEm: Date.now() });
+    b.classList.remove('on'); setTimeout(() => b.remove(), 450);
+  }
+  function mostraBanner() {
+    if ($('#app-banner') || standalone() || !APP_PCT || !$('.vitrine')) return;
+    const st = lerApp(); if (st.instalado || (st.fechadoEm && Date.now() - st.fechadoEm < 7 * 864e5)) return;
+    const b = document.createElement('aside'); b.id = 'app-banner'; b.className = 'app-banner'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Instalar o aplicativo');
+    b.innerHTML = `<span class="ab-ic">${ico('phone')}</span><div class="ab-tx"><b>Instale o app e ganhe ${APP_PCT}% de desconto</b><small>Peça mais rápido, direto da tela inicial.</small></div><div class="ab-bt"><button type="button" class="btn btn-primary btn-sm" id="ab-ok">Instalar</button><button type="button" class="ab-x" id="ab-no" aria-label="Agora não">${ico('x')}</button></div>`;
+    document.body.appendChild(b); requestAnimationFrame(() => requestAnimationFrame(() => b.classList.add('on')));
+    $('#ab-ok').addEventListener('click', () => { esconderBanner(false); instalar(); });
+    $('#ab-no').addEventListener('click', () => esconderBanner(true));
+  }
+  function abreInstrucoes() {
+    if (modalAberto) fechaModal({ semHistorico: true });
+    modalAberto = 'app'; ultimoFoco = document.activeElement; modal.hidden = false; travaScroll(true);
+    const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /android/i.test(ua);
+    const passos = ios
+      ? [['share', 'Toque em Compartilhar', 'No ícone de quadrado com seta, na barra do Safari. No iPhone, precisa ser pelo Safari.'], ['plus', 'Escolha “Adicionar à Tela de Início”', 'Role a lista se precisar e confirme em “Adicionar”.'], ['phone', 'Abra o app pela tela inicial', 'É ao abrir o app instalado que o desconto é liberado.']]
+      : android
+        ? [['dots', 'Abra o menu do navegador', 'Os três pontinhos, no canto da tela.'], ['phone', 'Toque em “Instalar app”', 'Ou em “Adicionar à tela inicial”, conforme o seu celular.'], ['check', 'Confirme e abra pelo ícone', 'É ao abrir o app instalado que o desconto é liberado.']]
+        : [['phone', 'Procure o ícone de instalar', 'Na barra de endereço do Chrome ou do Edge, à direita.'], ['check', 'Clique em Instalar', 'O app abre numa janela própria.'], ['cart', 'Faça o pedido pelo app', 'É ao abrir o app instalado que o desconto é liberado.']];
+    modal.innerHTML = `<div class="pbox" role="dialog" aria-modal="true" aria-labelledby="ap-t"><button type="button" class="icon-btn mclose" id="ap-x" aria-label="Fechar">${ico('x')}</button>
+      <h2 id="ap-t">Instale o app e ganhe ${APP_PCT}%</h2><p>Seu navegador não abriu a instalação automática. Faça assim, leva poucos segundos:</p>
+      <ol class="passos">${passos.map(([ic, t, d]) => `<li><span class="pn">${ico(ic)}</span><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ol>
+      <p class="nota-app">O desconto vale no primeiro pedido feito pelo app e aparece na sacola.</p><button type="button" class="btn btn-primary btn-lg" id="ap-ok">Entendi</button></div>`;
+    $('#ap-x').addEventListener('click', () => fechaModal()); $('#ap-ok').addEventListener('click', () => fechaModal());
+    setTimeout(() => { const x = $('#ap-ok'); if (x) x.focus(); }, 60);
+  }
+  async function instalar() {
+    if (standalone()) { liberaDesconto(); toast('Você já está usando o app.'); return; }
+    if (adiado) {
+      const ev = adiado; adiado = null;
+      try { await ev.prompt(); const r = await ev.userChoice; if (r && r.outcome === 'accepted') { gravaApp({ instalado: true }); liberaDesconto(); return; } } catch (e) { /* cai no passo a passo */ }
+      toast('Tudo bem! O convite continua no topo do site.'); return;
+    }
+    abreInstrucoes();
+  }
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); adiado = e; });
+  addEventListener('appinstalled', () => { adiado = null; gravaApp({ instalado: true }); liberaDesconto(); esconderBanner(false); });
+  if (standalone()) { gravaApp({ instalado: true }); liberaDesconto(); }
+  const linkApp = $('#app-link');
+  if (linkApp) { if (standalone() || lerApp().instalado) { linkApp.hidden = true; const sep = $('.app-sep'); if (sep) sep.hidden = true; } else linkApp.addEventListener('click', instalar); }
+  setTimeout(mostraBanner, reduce ? 800 : 3500);
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
   atualizaTopo();
   const abrir = document.body.dataset.open;

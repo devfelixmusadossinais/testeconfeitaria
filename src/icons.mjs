@@ -39,6 +39,9 @@ const P = {
   trash: '<path d="M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10 11v6M14 11v6"/>',
   download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
   lock: '<rect x="5" y="10.500" width="14" height="9.500" rx="2"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M10.500 18h3"/>',
+  share: '<path d="M12 15V4M8 8l4-4 4 4"/><path d="M6 11H5.500A1.500 1.500 0 0 0 4 12.500v6A1.500 1.500 0 0 0 5.500 20h13a1.500 1.500 0 0 0 1.500-1.500v-6a1.500 1.500 0 0 0-1.500-1.500H18"/>',
+  dots: '<circle cx="12" cy="5.500" r="1.400"/><circle cx="12" cy="12" r="1.400"/><circle cx="12" cy="18.500" r="1.400"/>',
   camera: '<path d="M4 8.500h3L8.500 6h7L17 8.500h3V19H4z"/><circle cx="12" cy="13.500" r="3.200"/>',
 };
 

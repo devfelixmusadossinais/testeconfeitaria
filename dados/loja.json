@@ -17,7 +17,8 @@
    "11:00 – 13:00",
    "13:00 – 15:00",
    "15:00 – 17:00"
-  ]
+  ],
+  "app_desconto_pct": 10
  },
  "textos": {
   "aviso_topo": "Frete grátis acima de R$ 150",

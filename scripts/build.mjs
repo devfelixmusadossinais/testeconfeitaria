@@ -45,12 +45,15 @@ ${noindex ? '<meta name="robots" content="noindex,nofollow">' : `<link rel="cano
 <meta property="og:image" content="${loja.url_site}${og}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="${esc(loja.nome)}">
 <link rel="preload" href="/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/fraunces-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/${css}?v=${VER}">${extra}
 </head>`;
 
-const topbar = `<div class="topbar"><span>${icon('truck')}${esc(T.aviso_topo)}</span><i aria-hidden="true"></i><span>${icon('pix')}${esc(T.aviso_topo_2)}</span></div>`;
+const topbar = `<div class="topbar"><span>${icon('truck')}${esc(T.aviso_topo)}</span><i aria-hidden="true"></i><span>${icon('pix')}${esc(T.aviso_topo_2)}</span>${ped.app_desconto_pct ? `<i aria-hidden="true" class="app-sep"></i><button type="button" class="topbar-app" id="app-link">${icon('phone')}Instale o app: ${ped.app_desconto_pct}% off</button>` : ''}</div>`;
 
 const secoes = () => {
   const l = [];
@@ -193,6 +196,25 @@ fs.mkdirSync(path.join(dist, 'assets'), { recursive: true });
 for (const f of ['styles.css', 'app.js', 'admin.js', 'admin.css', 'marca.css']) fs.copyFileSync(path.join(raiz, 'src', f), path.join(dist, 'assets', f));
 const grava = (rel, txt) => { const p = path.join(dist, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, txt); };
 
+
+// app instalável (PWA): ícones, manifesto e service worker
+async function iconePng(tam, arq, pad) {
+  const m = await sharp(Buffer.from(markFile()), { density: 300 }).resize(Math.round(tam * (1 - pad * 2)), Math.round(tam * (1 - pad * 2))).png().toBuffer();
+  await sharp({ create: { width: tam, height: tam, channels: 4, background: '#FFFAFB' } }).composite([{ input: m, gravity: 'center' }]).png().toFile(path.join(dist, arq));
+}
+await iconePng(192, 'icon-192.png', 0.12); await iconePng(512, 'icon-512.png', 0.12); await iconePng(180, 'apple-touch-icon.png', 0.1);
+grava('manifest.webmanifest', JSON.stringify({ name: loja.nome, short_name: loja.nome.split(' ').pop(), description: loja.slogan, lang: 'pt-BR', start_url: '/?app=1', scope: '/', display: 'standalone', background_color: '#FFFAFB', theme_color: '#CF3A5D', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }, null, 1));
+grava('sw.js', `const V = 'doceria-${VER}';
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(V).then((c) => c.addAll(['/', '/favicon.svg']).catch(() => {}))); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', (e) => {
+  const r = e.request; if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
+  const guarda = (res) => { if (res && res.ok) { const cp = res.clone(); caches.open(V).then((c) => c.put(r, cp)); } return res; };
+  if (/\/(fotos|fonts|modelos|vendor)\//.test(r.url)) { e.respondWith(caches.match(r).then((c) => c || fetch(r).then(guarda))); return; }
+  e.respondWith(fetch(r).then(guarda).catch(() => caches.match(r).then((c) => c || caches.match('/'))));
+});
+`);
+
 grava('index.html', home());
 for (const p of produtos) grava(`produto/${p.slug}/index.html`, home(p.slug, p));
 grava('calibrar/index.html', calibrarPage());
@@ -203,7 +225,7 @@ grava('marca/logo-marca.svg', markFile());
 grava('404.html', pagina({ titulo: `Página não encontrada — ${loja.nome}`, desc: 'Página não encontrada.', url: '/404.html', og: '/og/home.jpg', noindex: true }, `<div class="wrap vazio-pg"><h1>Essa página não existe.</h1><a class="btn btn-primary" href="/">Voltar ao cardápio</a></div>`));
 grava('robots.txt', `User-agent: *\nAllow: /\nDisallow: /calibrar/\nDisallow: /admin/\nSitemap: ${loja.url_site}/sitemap.xml\n`);
 grava('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['/', ...produtos.map((p) => `/produto/${p.slug}/`)].map((u) => `<url><loc>${loja.url_site}${u}</loc></url>`).join('\n')}\n</urlset>\n`);
-grava('_headers', `/fotos/*\n  Cache-Control: public, max-age=31536000, immutable\n/modelos/*\n  Cache-Control: public, max-age=31536000, immutable\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n/vendor/*\n  Cache-Control: public, max-age=31536000, immutable\n/calibrar/*\n  X-Robots-Tag: noindex\n/admin/*\n  X-Robots-Tag: noindex\n`);
+grava('_headers', `/sw.js\n  Cache-Control: no-cache\n/manifest.webmanifest\n  Cache-Control: no-cache\n/fotos/*\n  Cache-Control: public, max-age=31536000, immutable\n/modelos/*\n  Cache-Control: public, max-age=31536000, immutable\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n/vendor/*\n  Cache-Control: public, max-age=31536000, immutable\n/calibrar/*\n  X-Robots-Tag: noindex\n/admin/*\n  X-Robots-Tag: noindex\n`);
 
 // imagens Open Graph 1200x630 (JPG: WhatsApp lê melhor que webp)
 fs.mkdirSync(path.join(dist, 'og'), { recursive: true });

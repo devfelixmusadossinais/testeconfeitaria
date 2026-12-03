@@ -16,7 +16,7 @@ for (const vp of vps) {
   const erros = [];
   p.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
   p.on('pageerror', (e) => erros.push(String(e)));
-  await p.addInitScript(() => { window.open = (u) => { window.__wa = u; return null; }; });
+  await p.addInitScript(() => { window.open = (u) => { window.__wa = u; return null; }; try { if (!sessionStorage.__tAppOn) localStorage.setItem('minha-doceria-app-v1', JSON.stringify({ fechadoEm: Date.now() })); } catch (e) {} });
   const shot = (n) => p.screenshot({ path: `testes/${vp.nome}-${n}.png` });
   const semEstouro = async (nome) => { const r = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(`${T} sem estouro horizontal: ${nome}`, r <= 1, `${r}px`); };
 
