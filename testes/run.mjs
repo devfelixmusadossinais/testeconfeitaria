@@ -65,7 +65,7 @@ for (const vp of vps) {
   await shot('04-pop-tamanho');
   await p.locator('.popt').nth(2).click();
   await p.click('#pop-ok');
-  await p.waitForFunction(() => { const m = document.querySelector('model-viewer'); return m && m.loaded && m.scale.startsWith('0.35'); }, null, { timeout: 45000 });
+  await p.waitForFunction(() => { const m = document.querySelector('model-viewer'); return m && m.loaded && m.scale.startsWith('1.25 '); }, null, { timeout: 45000 });
   await p.waitForTimeout(1500);
   ok(`${T} depois do tamanho, o modelo aparece em cima com botão para ver na mesa`, await p.locator('#v-ar').isVisible());
   ok(`${T} 3D abre no tamanho escolhido, com medidas`, /Grande/.test(await p.locator('#opts .opt.on').innerText()) && await p.locator('.cotas text').count() >= 1);
@@ -73,7 +73,7 @@ for (const vp of vps) {
   const attrs = await p.evaluate(() => { const m = document.querySelector('model-viewer'); return ['ar-modes', 'ar-scale', 'ar-placement'].map((a) => m.getAttribute(a)).join('|') + '|' + m.hasAttribute('ar'); });
   ok(`${T} atributos de AR`, attrs === 'webxr scene-viewer quick-look|fixed|floor|true', attrs);
   await p.locator('#opts .opt').nth(1).click();
-  await p.waitForFunction(() => document.querySelector('model-viewer')?.scale.startsWith('0.28'), null, { timeout: 30000 });
+  await p.waitForFunction(() => document.querySelector('model-viewer')?.scale.startsWith('1 '), null, { timeout: 30000 });
   await p.click('label.extra:has([data-ex="kit-velas"])');
   await p.fill('#m-recado', 'Parabéns, Ana!');
   ok(`${T} botão soma complemento`, /179,10/.test(await p.locator('#m-add').innerText()), (await p.locator('#m-add').innerText()).trim());

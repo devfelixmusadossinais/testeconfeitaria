@@ -29,8 +29,8 @@
    ],
    "modelo3d": {
     "arquivo": "/modelos/bolo-naked-cake.glb",
-    "proporcao_corpo": 0.72,
-    "proporcao_altura_corpo": 0.68,
+    "proporcao_corpo": 0.948,
+    "proporcao_altura_corpo": 0.693,
     "calibrado": false
    },
    "opcoes": [
@@ -40,7 +40,7 @@
      "diametro_cm": 15,
      "altura_cm": 10,
      "preco": 129,
-     "ar_escala": 0.21
+     "ar_escala": 0.75
     },
     {
      "nome": "Médio",
@@ -48,7 +48,7 @@
      "diametro_cm": 20,
      "altura_cm": 12,
      "preco": 189,
-     "ar_escala": 0.28
+     "ar_escala": 1.0
     },
     {
      "nome": "Grande",
@@ -56,7 +56,7 @@
      "diametro_cm": 25,
      "altura_cm": 14,
      "preco": 279,
-     "ar_escala": 0.35
+     "ar_escala": 1.25
     }
    ],
    "opcao_padrao": 1,

@@ -180,7 +180,7 @@ function calibrarPage() {
     <div class="calib-panel">
       <label class="lbl" for="c-prod">Produto</label><select id="c-prod">${itens.map((p) => `<option value="${p.slug}">${esc(p.nome)}</option>`).join('')}</select>
       <label class="lbl" for="c-op">Opção</label><select id="c-op"></select>
-      <label class="lbl" for="c-esc">ar_escala: <b id="c-esc-v"></b></label><input id="c-esc" type="range" min="0.05" max="1" step="0.005">
+      <label class="lbl" for="c-esc">ar_escala: <b id="c-esc-v"></b></label><input id="c-esc" type="range" min="0.05" max="2" step="0.005">
       <label class="lbl" for="c-diam">Diâmetro real do corpo (cm)</label><input id="c-diam" type="number" min="5" max="60" step="0.5">
       <div class="calib-out"><span>Diâmetro do corpo com a escala atual</span><b id="c-cm">—</b><span>ar_escala sugerido para o diâmetro real</span><b id="c-sug">—</b><span>Trecho para colar no JSON</span><code id="c-json">—</code></div>
       <button type="button" class="btn btn-ghost" id="c-copy">${icon('check')}Copiar valor</button></div></div></div>`;
