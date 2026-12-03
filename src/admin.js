@@ -8,17 +8,20 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ico = (n) => `<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
   const r2 = (n) => Math.round(n * 100) / 100;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const KEY = 'minha-doceria-admin-v2';
   const GCATS = ['Ingredientes', 'Embalagens', 'Gás e energia', 'Mão de obra', 'Entrega', 'Marketing', 'Taxas de pagamento', 'Aluguel e contas', 'Manutenção', 'Outros gastos'];
   const ICATS = ['Equipamentos', 'Site e marca', 'Estoque inicial', 'Reforma e estrutura', 'Outros investimentos'];
   const FREQ = { unico: 'Único', semanal: 'Semanal', quinzenal: 'Quinzenal', mensal: 'Mensal' };
   const PAG = ['Pix', 'Dinheiro', 'Cartão', 'Outro'];
-  let D = { pin: null, vendas: [], gastos: [], invest: [], custos: {}, ingredientes: [], receitas: [], produtos: [], categorias: [] };
+  let D = { pin: null, vendas: [], gastos: [], invest: [], custos: {}, ingredientes: [], receitas: [], produtos: [], categorias: [], agente: { whats: '', nome: '', negocio: '' } };
   try { const r = localStorage.getItem(KEY); if (r) D = Object.assign(D, JSON.parse(r)); else { const v1 = JSON.parse(localStorage.getItem('minha-doceria-admin-v1') || 'null'); if (v1 && v1.pin) D.pin = v1.pin; } } catch (e) { /* sem persistência */ }
   const salvar = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { toast('Não foi possível salvar neste navegador.'); } };
   let tt; const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); };
   let idc = Math.max(0, ...D.vendas.map((x) => x.id), ...D.gastos.map((x) => x.id), ...D.invest.map((x) => x.id));
   const novoId = () => { idc = Math.max(idc + 1, Date.now()); return idc; };
+
+  D.agente = Object.assign({ whats: '', nome: '', negocio: '' }, D.agente || {});
 
   /* ---------- catálogo (produtos): a fonte única dos produtos do negócio ---------- */
   const SEED = JSON.parse($('#cat-data').textContent); // {produtos, categorias, complementos} do cardápio original
@@ -119,6 +122,10 @@
     const bem = (d > 0) === (bom > 0);
     return `<small><span class="${bem ? 'sobe' : 'desce'}">${d > 0 ? '▲' : '▼'} ${brl(Math.abs(d))}${antes ? ` (${pc((Math.abs(d) / Math.abs(antes)) * 100)})` : ''}</span> vs período anterior</small>`;
   }
+  function contaNumeros(lista) {
+    if (reduce) return;
+    lista.forEach((b) => { const txt = b.textContent, alvo = parseFloat(txt.replace(/[^\d,-]/g, '').replace(',', '.')); if (!isFinite(alvo)) return; const t0 = performance.now(); (function passo(t) { const p = Math.min(1, (t - t0) / 800), e = 1 - Math.pow(1 - p, 3); if (p < 1) { b.textContent = brl(alvo * e); requestAnimationFrame(passo); } else b.textContent = txt; })(t0); });
+  }
   function vResumo() {
     const el = $('#v-resumo');
     if (!temDados()) { el.innerHTML = `<h2>Resumo</h2>${vazioHtml()}`; ligaDemo(el); return; }
@@ -133,6 +140,7 @@
       <div class="grid2"><div class="card2"><h3>Receita x gastos, 6 meses até ${fmtD(R.to > HOJE() ? HOJE() : R.to)}</h3>${grafico()}</div>
       <div class="card2"><h3>Onde ganhar mais</h3>${dicas(r)}</div></div>
       <div class="grid2"><div class="card2"><h3>Onde mais gastou</h3>${barrasGasto(r)}</div><div class="card2"><h3>Mais vendidos</h3>${ranking(r)}</div></div>`;
+    contaNumeros($$('.kpi b', el));
   }
   function grafico() {
     const fim = pd(R.to > HOJE() ? HOJE() : R.to), W = 560, H = 200, pad = 24;
@@ -302,6 +310,8 @@
   function vProdutos() {
     const el = $('#v-produtos'); if (pe) return editorProduto(el);
     const pub = publicado();
+    const antes = new Map($$('.mini-card,.prow', el).map((x) => [x.dataset.slug, x.getBoundingClientRect()]));
+    const rolagem = $('.mini', el) ? $('.mini', el).scrollTop : 0;
     el.innerHTML = `<h2>Produtos do cardápio</h2>
       <p class="sub">${modoProd === 'site' ? 'É uma miniatura do seu site: clique num produto para editar, arraste para mudar de lugar (até para outra categoria), esconda o que acabou e adicione novos.' : 'Lista dos produtos. Arraste ou use as setas para mudar a ordem.'} Depois clique em Publicar para ver no site.</p>
       <div class="btn-row" style="margin:0 0 14px"><button type="button" class="btn btn-primary" id="pr-novo">${ico('plus')}Adicionar produto</button><button type="button" class="btn btn-ghost" id="pr-pub">${ico('check')}Publicar no site</button><a class="btn btn-ghost" href="/" target="_blank" rel="noopener">Ver o site</a>${pub ? '<button type="button" class="btn btn-ghost" id="pr-orig">Voltar ao catálogo original</button>' : ''}
@@ -312,6 +322,8 @@
         <div class="clist">${D.categorias.map((c, i) => { const n = D.produtos.filter((p) => p.categoria === c).length; return `<div class="crow"><b>${esc(c)}</b><small>${n} ${n === 1 ? 'produto' : 'produtos'}</small><span class="pact"><button type="button" class="ib" data-cup="${i}" aria-label="Subir categoria ${esc(c)}">${ico('arrow')}</button><button type="button" class="ib dn" data-cdn="${i}" aria-label="Descer categoria ${esc(c)}">${ico('arrow')}</button>${n ? '' : `<button type="button" class="del" data-crm="${i}" aria-label="Apagar categoria ${esc(c)}">${ico('trash')}</button>`}</span></div>`; }).join('')}</div>
         <form id="fcat" style="display:flex;gap:8px;margin-top:12px"><input id="cat-nome" maxlength="40" placeholder="Nova categoria" aria-label="Nova categoria" style="height:44px;border-radius:99px;border:2px solid var(--line);padding:0 16px;flex:1;min-width:0"><button class="btn btn-ghost btn-sm" type="submit">Adicionar</button></form></div>
       <div class="card2" style="margin-top:16px"><h3>Restaurar</h3><p class="sub" style="margin:0 0 10px">Volta o catálogo do admin para o original do site (apaga os produtos criados aqui). Vendas e receitas continuam.</p><button type="button" class="btn btn-ghost btn-sm" id="pr-rest">Restaurar catálogo original</button></div>`;
+    const miniEl = $('.mini', el); if (miniEl) miniEl.scrollTop = rolagem;
+    if (!reduce && antes.size) $$('.mini-card,.prow', el).forEach((x) => { const o = antes.get(x.dataset.slug); if (!o) return; const n = x.getBoundingClientRect(), dx = o.left - n.left, dy = o.top - n.top; if (Math.abs(dx) + Math.abs(dy) > 2) x.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
     const stop = (e) => e.stopPropagation();
     $('#pr-novo', el).addEventListener('click', () => { pe = novoProduto(); vProdutos(); });
     $('#pr-pub', el).addEventListener('click', () => { publicar(); vProdutos(); });
@@ -571,6 +583,33 @@
     linhasIt(); linhasOu(); resumo();
   }
 
+  /* ---------- Agente financeiro no WhatsApp (em manutenção) ---------- */
+  function vAgente() {
+    const el = $('#v-agente'), ag = D.agente;
+    el.innerHTML = `<h2>Agente financeiro no WhatsApp</h2>
+      <p class="manut">${ico('lock')}<span><b>Em manutenção.</b> Estamos finalizando essa parte. Você já pode deixar o perfil pronto; enquanto a conexão não for liberada, nenhuma mensagem é enviada.</span></p>
+      <div class="grid2"><form class="card2" id="fag"><h3>Seu perfil</h3>
+        <div class="fm" style="box-shadow:none;padding:0;background:none"><label class="full">Número do WhatsApp (com DDD)<input id="ag-whats" type="tel" inputmode="tel" autocomplete="tel" placeholder="(38) 90000-0000" value="${esc(ag.whats)}"></label>
+        <label class="full">Seu nome<input id="ag-nome" maxlength="60" autocomplete="name" value="${esc(ag.nome)}" placeholder="Como o agente deve te chamar"></label>
+        <label class="full">Nome do negócio<input id="ag-neg" maxlength="60" value="${esc(ag.negocio)}" placeholder="Ex.: Minha Doceria"></label></div>
+        <div class="btn-row"><button class="btn btn-primary" type="submit">${ico('check')}Salvar perfil</button><button class="btn btn-ghost" type="button" id="ag-conectar" disabled title="Em manutenção">${ico('whatsapp')}Conectar WhatsApp (em manutenção)</button></div>
+        <p class="sub" style="margin:12px 0 0">O número fica salvo só neste navegador. Com a conta na nuvem, ele passa a ser guardado com proteção.</p></form>
+      <div class="card2"><h3>O que o agente vai fazer</h3><p class="sub" style="margin:0 0 10px">Previsto para quando for liberado. Ainda não está em funcionamento.</p><ol class="ins">
+        <li><span class="n">1</span><span><b>Registrar vendas e gastos</b> que você mandar por mensagem, com o produto e o tamanho.</span></li>
+        <li><span class="n">2</span><span><b>Responder pelo painel</b>: “quanto vendi hoje?”, “qual produto dá mais lucro?”.</span></li>
+        <li><span class="n">3</span><span><b>Ajustar o painel a pedido</b> (preços de ingredientes, receitas), sempre confirmando com você antes.</span></li>
+        <li><span class="n">4</span><span><b>Acompanhar a reforma tributária</b> e explicar, em linguagem simples, como ela pode afetar a operação e que medidas podem reduzir o impacto. É orientação geral e não substitui o seu contador.</span></li>
+        <li><span class="n">5</span><span><b>Sugerir melhorias de margem</b> usando os seus ingredientes, receitas e vendas.</span></li></ol></div></div>
+      <div class="card2" style="margin-top:16px"><h3>Pré-visualização da conversa <span class="pill pendente">exemplo</span></h3><div class="chat"><div class="msg eu">Vendi 2 bolos médios no Pix</div><div class="msg bot">Registrado: 2 × bolo médio, Pix. Quer que eu atualize o resumo do dia?</div><div class="msg eu">Quanto sobrou no mês?</div><div class="msg bot">Vou te mostrar o lucro do mês e o que mais pesou nos gastos.</div></div></div>`;
+    const nums = (v) => v.replace(/\D/g, '');
+    $('#ag-whats', el).addEventListener('input', (e) => { const d = nums(e.target.value).slice(0, 13); e.target.value = d.length > 10 ? d.replace(/^(\d{2})(\d{5})(\d{0,4}).*/, '($1) $2-$3') : d.replace(/^(\d{2})(\d{0,4})(\d{0,4}).*/, (m, a1, b, c) => (d.length > 2 ? `(${a1}) ${b}${c ? '-' + c : ''}` : d)); });
+    $('#fag', el).addEventListener('submit', (e) => {
+      e.preventDefault(); const w = nums($('#ag-whats', el).value);
+      if (w && (w.length < 10 || w.length > 13)) { toast('Confira o número: use DDD + número.'); return; }
+      D.agente = { whats: $('#ag-whats', el).value.trim(), nome: $('#ag-nome', el).value.trim(), negocio: $('#ag-neg', el).value.trim() }; salvar(); toast('Perfil salvo neste navegador');
+    });
+  }
+
   /* ---------- Dados ---------- */
   function vDados() {
     const el = $('#v-dados');
@@ -644,8 +683,9 @@
     barra();
     $$('.av').forEach((s) => { s.hidden = s.id !== 'v-' + atual; });
     $$('.an').forEach((b) => b.classList.toggle('on', b.dataset.v === atual));
-    $('#bar-per').hidden = atual === 'dados' || atual === 'ingredientes';
-    ({ resumo: vResumo, vendas: vVendas, gastos: vGastos, invest: vInvest, produtos: vProdutos, ingredientes: vIngredientes, receitas: vReceitas, dados: vDados })[atual]();
+    $('#bar-per').hidden = atual === 'dados' || atual === 'ingredientes' || atual === 'agente';
+    ({ resumo: vResumo, vendas: vVendas, gastos: vGastos, invest: vInvest, produtos: vProdutos, ingredientes: vIngredientes, receitas: vReceitas, agente: vAgente, dados: vDados })[atual]();
+    const sec = $('#v-' + atual); if (sec && !reduce) { sec.classList.remove('entra'); void sec.offsetWidth; sec.classList.add('entra'); }
   }
   $$('.an').forEach((b) => b.addEventListener('click', () => { if (b.dataset.v === atual) { pe = null; ed = null; } atual = b.dataset.v; render(); }));
   $('#home-admin').addEventListener('click', () => { pe = null; ed = null; atual = 'resumo'; render(); });

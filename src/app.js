@@ -82,9 +82,11 @@
 
   /* ---------- sacola ---------- */
   const drawer = $('#drawer'), overlay = $('#overlay');
-  let ultimoFoco = null;
+  let ultimoFoco = null, ultimoAdd = null;
   function abreCarrinho() {
     ultimoFoco = document.activeElement; drawCart();
+    const corpo = $('#cart-body'); [...corpo.children].forEach((e, i) => e.style.setProperty('--i', i)); corpo.classList.add('anim-entrada');
+    setTimeout(() => { corpo.classList.remove('anim-entrada'); ultimoAdd = null; }, 1300);
     overlay.hidden = false; requestAnimationFrame(() => overlay.classList.add('on'));
     drawer.classList.add('on'); drawer.setAttribute('aria-hidden', 'false');
     setTimeout(() => { const x = $('#close-cart'); if (x) x.focus(); }, 50);
@@ -117,7 +119,7 @@
     const linhas = S.items.map((it, i) => {
       const p = prod(it.slug); if (!p) return '';
       const o = p.opcoes[it.op];
-      return `<div class="li"><div class="th">${p.fotos[0] ? `<img src="${foto(p.fotos[0])}" alt="">` : ico('cake')}</div>
+      return `<div class="li${it.slug === ultimoAdd ? ' novo' : ''}"><div class="th">${p.fotos[0] ? `<img src="${foto(p.fotos[0])}" alt="">` : ico('cake')}</div>
         <div><b>${esc(p.nome)}</b><small>${esc(o.nome)}${it.recado ? ' · “' + esc(it.recado) + '”' : ''}</small>
         <div class="li-q"><div class="mini-qty"><button type="button" data-q="-1" data-i="${i}" aria-label="Diminuir">${ico('minus')}</button><span>${it.qty}</span><button type="button" data-q="1" data-i="${i}" aria-label="Aumentar">${ico('plus')}</button></div><button type="button" class="rm" data-rm="${i}">remover</button></div></div>
         <b>${brl(o.preco * it.qty)}</b></div>`;
@@ -205,7 +207,7 @@
     modal.innerHTML = `<div class="mbox" role="dialog" aria-modal="true" aria-label="${esc(p.nome)}"><button type="button" class="icon-btn mclose" id="m-x" aria-label="Fechar">${ico('x')}</button>
       <div class="mleft"><div class="mstage" id="mstage">${f[0] ? `<img class="main${f[0].render ? ' is-render' : ''}" id="m-img" src="${foto(f[0], 480)}" srcset="${foto(f[0], 480)} 480w, ${foto(f[0], 960)} 960w" sizes="(max-width:1000px) 90vw, 520px" alt="${esc(f[0].alt)}" width="960" height="960" fetchpriority="high">` : `<div class="foto-falta"><b>${esc(p.nome)}</b><span>foto a incluir</span></div>`}<div class="viewer" id="viewer" hidden></div></div>
         ${f.length > 1 ? `<div class="mthumbs">${f.map((x, i) => `<button type="button" class="mthumb${i === 0 ? ' on' : ''}" data-i="${i}" aria-label="Foto ${i + 1}"><img src="${foto(x)}" alt=""></button>`).join('')}</div>` : ''}
-        ${p.modelo ? `<div class="m3d"><button type="button" class="btn btn-ghost" id="btn-3d">${ico('cube')}<span>Ver modelo 3D</span></button><button type="button" class="btn btn-ghost" id="btn-ar">${ico('ar')}<span>Ver na minha mesa</span></button></div>
+        ${p.modelo ? `<div class="m3d"><button type="button" class="btn btn-ghost" id="btn-ar">${ico('ar')}<span>Ver na minha mesa</span></button></div>
         ${p.modelo.calibrado ? '' : `<p class="nota-cal">${ico('ruler')}<span>O tamanho no AR é aproximado (escala em ajuste).</span></p>`}${f[0] && f[0].render ? `<p class="nota-cal">${ico('camera')}<span>Imagem gerada a partir do modelo 3D.</span></p>` : ''}` : ''}</div>
       <div class="mright"><span class="tag">${esc(p.categoria)}${p.destaque ? ' · ' + esc(p.destaque) : ''}${p.promo ? ' · ' + esc(p.promo.rotulo) : ''}</span><h2>${esc(p.nome)}</h2><p class="pdesc">${esc(p.descricao)}</p>
         <div class="opts" id="opts" role="radiogroup" aria-label="Tamanho">${p.opcoes.map((o, i) => `<button type="button" class="opt${i === M.op ? ' on' : ''}" role="radio" aria-checked="${i === M.op}" data-i="${i}"><b>${esc(o.nome)}</b><small>${[o.d ? `Ø ${o.d} cm` : '', o.h ? `${o.h} cm de altura` : '', o.porcoes ? `serve ${o.porcoes}` : ''].filter(Boolean).join(' · ') || ' '}</small><em>${o.de ? `<s>${brl(o.de)}</s>` : ''}${brl(o.preco)}</em></button>`).join('')}</div>
@@ -215,8 +217,13 @@
         <div class="buy"><div class="qty"><button type="button" id="m-minus" aria-label="Diminuir">${ico('minus')}</button><span id="m-qv">1</span><button type="button" id="m-plus" aria-label="Aumentar">${ico('plus')}</button></div><button type="button" class="btn btn-primary" id="m-add">${ico('cart')}<span id="m-add-l"></span></button></div>
         <ul class="confianca"><li>${ico('clock')}Encomenda com ${PED.antecedencia_horas}h</li><li>${ico('pix')}Pix ${PED.desconto_pix_pct}% off</li><li>${ico('truck')}Entrega ou retirada</li></ul></div></div>`;
     atualizaProduto();
+    const ms = $('#mstage');
+    if (ms && !reduce && matchMedia('(hover:hover) and (pointer:fine)').matches) {
+      ms.addEventListener('pointermove', (e) => { const im = $('#m-img'); if (!im) return; const r = ms.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; im.style.setProperty('--ry', ((x - .5) * 8).toFixed(2) + 'deg'); im.style.setProperty('--rx', ((.5 - y) * 6).toFixed(2) + 'deg'); });
+      ms.addEventListener('pointerleave', () => { const im = $('#m-img'); if (im) { im.style.setProperty('--ry', '0deg'); im.style.setProperty('--rx', '0deg'); } });
+    }
     $('#m-x').addEventListener('click', () => fechaModal());
-    $$('.mthumb').forEach((b) => b.addEventListener('click', () => { M.idx = +b.dataset.i; const x = f[M.idx], im = $('#m-img'); im.src = foto(x, 480); im.srcset = `${foto(x, 480)} 480w, ${foto(x, 960)} 960w`; im.alt = x.alt; im.classList.toggle('is-render', !!x.render); $$('.mthumb').forEach((t) => t.classList.toggle('on', t === b)); fecha3d(); }));
+    $$('.mthumb').forEach((b) => b.addEventListener('click', () => { M.idx = +b.dataset.i; const x = f[M.idx], im = $('#m-img'); $$('.mthumb').forEach((t) => t.classList.toggle('on', t === b)); fecha3d(); im.classList.add('sai'); setTimeout(() => { im.src = foto(x, 480); im.srcset = `${foto(x, 480)} 480w, ${foto(x, 960)} 960w`; im.alt = x.alt; im.classList.toggle('is-render', !!x.render); im.classList.remove('sai'); }, reduce ? 0 : 190); }));
     $$('#opts .opt').forEach((b) => b.addEventListener('click', () => { if (arrastou) return; M.op = +b.dataset.i; atualizaProduto(); if (M.mv) { M.carregando = montaViewer(); } }));
     arrastavel($('#opts'));
     $$('[data-ex]').forEach((c) => c.addEventListener('change', () => { c.checked ? M.extras.add(c.dataset.ex) : M.extras.delete(c.dataset.ex); atualizaProduto(); }));
@@ -225,10 +232,9 @@
     $('#m-add').addEventListener('click', () => {
       addItem(p.slug, M.op, M.qty, $('#m-recado').value.trim());
       M.extras.forEach((id) => addComp(id));
-      confete($('#m-add')); voa($('#m-add')); fechaModal(); toast('Adicionado à sacola'); setTimeout(abreCarrinho, 800);
+      voaFoto($('#mstage'), p.fotos[0] ? foto(p.fotos[0], 480) : null); confete($('#m-add')); ultimoAdd = p.slug; fechaModal(); toast('Adicionado à sacola'); setTimeout(abreCarrinho, reduce ? 200 : 900);
     });
     if (p.modelo) {
-      $('#btn-3d').addEventListener('click', () => { M.viewerAberto ? fecha3d() : abre3d(); });
       $('#btn-ar').addEventListener('click', abrePopTamanho);
     }
     if (historico && !p.local) history.pushState({ m: slug }, '', `/produto/${slug}/`);
@@ -255,10 +261,16 @@
   let arrastou = false;
   function arrastavel(el) {
     if (!el) return;
-    let x0 = 0, s0 = 0, down = false;
-    el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; down = true; arrastou = false; x0 = e.clientX; s0 = el.scrollLeft; });
-    addEventListener('pointermove', (e) => { if (!down) return; const dx = e.clientX - x0; if (Math.abs(dx) > 5) { arrastou = true; el.classList.add('arrastando'); } el.scrollLeft = s0 - dx; });
-    addEventListener('pointerup', () => { if (!down) return; down = false; el.classList.remove('arrastando'); setTimeout(() => { arrastou = false; }, 0); });
+    let x0 = 0, s0 = 0, down = false, ult = 0, vel = 0, tUlt = 0, raf = 0;
+    el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; cancelAnimationFrame(raf); down = true; arrastou = false; x0 = e.clientX; s0 = el.scrollLeft; ult = e.clientX; vel = 0; tUlt = performance.now(); });
+    addEventListener('pointermove', (e) => { if (!down) return; const dx = e.clientX - x0, agora = performance.now(); if (Math.abs(dx) > 5) { arrastou = true; el.classList.add('arrastando'); } el.scrollLeft = s0 - dx; vel = (e.clientX - ult) / Math.max(1, agora - tUlt); ult = e.clientX; tUlt = agora; });
+    addEventListener('pointerup', () => {
+      if (!down) return; down = false; setTimeout(() => { arrastou = false; }, 0);
+      if (reduce || Math.abs(vel) < .25) { el.classList.remove('arrastando'); return; }
+      let v = -vel * 16; // inércia: continua deslizando e desacelera
+      const passo = () => { el.scrollLeft += v; v *= .93; if (Math.abs(v) > .4) raf = requestAnimationFrame(passo); else el.classList.remove('arrastando'); };
+      raf = requestAnimationFrame(passo);
+    });
   }
 
   /* ---------- pop-up "Qual tamanho você deseja?" ---------- */
@@ -268,9 +280,9 @@
     const box = $('.mbox');
     const pop = document.createElement('div'); pop.className = 'pop';
     pop.innerHTML = `<div class="pop-box" role="dialog" aria-modal="true" aria-labelledby="pop-t"><button type="button" class="icon-btn pop-x" aria-label="Fechar">${ico('x')}</button>
-      <h3 id="pop-t">Qual tamanho você deseja?</h3><p>Escolha para ver o modelo com as medidas e colocar na sua mesa.</p>
-      <div class="pop-opts" role="radiogroup" aria-label="Tamanho">${p.opcoes.map((o, i) => `<button type="button" class="popt${i === esc_ ? ' on' : ''}" role="radio" aria-checked="${i === esc_}" data-i="${i}"><span><b>${esc(o.nome)}</b><small>${[o.d ? `Ø ${o.d} cm` : '', o.h ? `${o.h} cm de altura` : '', o.porcoes ? `serve ${o.porcoes}` : ''].filter(Boolean).join(' · ')}</small></span><em>${o.de ? `<s>${brl(o.de)}</s>` : ''}${brl(o.preco)}</em></button>`).join('')}</div>
-      <button type="button" class="btn btn-primary btn-lg" id="pop-ok">${ico('ar')}Ver na minha mesa</button></div>`;
+      <h3 id="pop-t">Qual tamanho você deseja?</h3><p>Escolha o tamanho para ver o modelo com as medidas.</p>
+      <div class="pop-opts" role="radiogroup" aria-label="Tamanho">${p.opcoes.map((o, i) => `<button type="button" class="popt${i === esc_ ? ' on' : ''}" role="radio" aria-checked="${i === esc_}" data-i="${i}"><span><b>${esc(o.nome)}</b><small>${[o.d ? `Ø ${o.d} cm` : '', o.h ? `${o.h} cm de altura` : '', o.porcoes ? `serve ${o.porcoes}` : ''].filter(Boolean).join(' · ')}</small></span></button>`).join('')}</div>
+      <button type="button" class="btn btn-primary btn-lg" id="pop-ok">${ico('cube')}Ver o modelo com as medidas</button></div>`;
     box.appendChild(pop);
     const fecha = () => pop.remove();
     $('.pop-x', pop).addEventListener('click', fecha);
@@ -280,8 +292,6 @@
       const mudou = esc_ !== M.op; M.op = esc_; atualizaProduto(); fecha();
       if (M.viewerAberto && M.mv && mudou) M.carregando = montaViewer(); else await abre3d();
       await M.carregando;
-      if (!M || !M.mv) return;
-      if (M.mv.canActivateAR) M.mv.activateAR(); else toast('Pelo computador você vê o modelo e as medidas. No celular, o botão abre a câmera.');
     });
     setTimeout(() => { const x = $('.popt.on', pop); if (x) x.focus(); }, 50);
   }
@@ -325,15 +335,16 @@
     if (!M) return;
     const viewer = $('#viewer');
     if (M.viewerAberto) return M.carregando;
-    M.viewerAberto = true; viewer.hidden = false; $('#btn-3d span').textContent = 'Ver foto';
+    M.viewerAberto = true; viewer.hidden = false; 
     if (M.mv) return M.carregando;
-    viewer.innerHTML = `<span class="vhint">${ico('rotate')}arraste para girar</span><button type="button" class="icon-btn vclose" aria-label="Fechar 3D">${ico('x')}</button><button type="button" class="btn btn-ghost btn-sm vmed" aria-pressed="true">${ico('ruler')}Medidas</button>`;
+    viewer.innerHTML = `<span class="vhint">${ico('rotate')}arraste para girar</span><button type="button" class="icon-btn vclose" aria-label="Fechar 3D">${ico('x')}</button><button type="button" class="btn btn-ghost btn-sm vmed" aria-pressed="true">${ico('ruler')}Medidas</button><button type=\"button\" class=\"btn btn-primary btn-sm var\" id=\"v-ar\">${ico('ar')}Ver na minha mesa</button>`;
     $('.vclose', viewer).addEventListener('click', fecha3d);
+    $('#v-ar', viewer).addEventListener('click', () => { if (M && M.mv && M.mv.canActivateAR) M.mv.activateAR(); else toast('Pelo computador você vê o modelo e as medidas. No celular, este botão abre a câmera.'); });
     $('.vmed', viewer).addEventListener('click', (e) => { M.medidas = !M.medidas; e.currentTarget.setAttribute('aria-pressed', M.medidas); if (M.mv) { if (M.medidas) { M.mv.removeAttribute('auto-rotate'); M.mv.cameraOrbit = '0deg 82deg auto'; } else M.mv.setAttribute('auto-rotate', ''); } desenhaCotas(); });
     M.carregando = montaViewer();
     return M.carregando;
   }
-  function fecha3d() { if (!M) return; M.viewerAberto = false; const v = $('#viewer'); if (v) v.hidden = true; const b = $('#btn-3d span'); if (b) b.textContent = 'Ver modelo 3D'; }
+  function fecha3d() { if (!M) return; M.viewerAberto = false; const v = $('#viewer'); if (v) v.hidden = true; }
 
   /* ---------- vitrine: abas, busca ---------- */
   const abas = $$('.tab');
@@ -401,6 +412,17 @@
     // segurança: se algo não revelar em 4s (ex.: aba em segundo plano), mostra tudo
     setTimeout(() => $$('.rv:not(.in)').forEach((el) => el.classList.add('in')), 4000);
   }
+  function voaFoto(origem, src) {
+    const alvo = $('#open-cart'); alvo.classList.remove('pulse'); void alvo.offsetWidth;
+    setTimeout(() => alvo.classList.add('pulse'), reduce ? 0 : 700);
+    if (reduce || !origem) return;
+    const a = origem.getBoundingClientRect(), b = alvo.getBoundingClientRect(), s0 = Math.min(a.width, a.height, 220);
+    const el = document.createElement('div'); el.className = 'voa-foto';
+    el.style.cssText = `left:${a.left + a.width / 2 - s0 / 2}px;top:${a.top + a.height / 2 - s0 / 2}px;width:${s0}px;height:${s0}px;${src ? `background-image:url("${src}")` : 'background:#FFD3DE'}`;
+    document.body.appendChild(el);
+    const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+    el.animate([{ transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: 1, offset: 0 }, { transform: `translate(${dx * .45}px,${dy * .45 - 120}px) scale(.55) rotate(-8deg)`, opacity: 1, offset: .55 }, { transform: `translate(${dx}px,${dy}px) scale(.08) rotate(14deg)`, opacity: .6, offset: 1 }], { duration: 900, easing: 'cubic-bezier(.5,0,.3,1)' }).onfinish = () => el.remove();
+  }
   function voa(origem) {
     const alvo = $('#open-cart'); alvo.classList.remove('pulse'); void alvo.offsetWidth; alvo.classList.add('pulse');
     if (reduce || !origem) return;
@@ -437,6 +459,11 @@
       const h = t.closest('.hero'); if (h && !h.contains(e.relatedTarget)) { h.style.setProperty('--px', 0); h.style.setProperty('--py', 0); }
     });
   }
+  document.addEventListener('pointerdown', (e) => {
+    if (reduce || !e.target.closest) return; const b = e.target.closest('.btn,.cart-btn,.pill-btn,.add-btn,.tab,.chip'); if (!b) return;
+    const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 1.6, sp = document.createElement('span'); sp.className = 'ripple';
+    sp.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`; b.appendChild(sp); setTimeout(() => sp.remove(), 650);
+  });
   const heroEl = $('.hero');
   if (heroEl && 'IntersectionObserver' in window) new IntersectionObserver((es) => es.forEach((e) => heroEl.classList.toggle('fora', !e.isIntersecting))).observe(heroEl);
   if (heroEl && !reduce) { let raf = 0; addEventListener('scroll', () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; heroEl.style.setProperty('--sy', Math.min(scrollY, 900)); }); }, { passive: true }); }

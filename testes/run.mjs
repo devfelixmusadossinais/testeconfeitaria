@@ -54,18 +54,20 @@ for (const vp of vps) {
   await p.locator('#bolos .card[data-slug="naked-cake-morango"] a').click();
   await p.waitForSelector('.mbox');
   ok(`${T} clicar no card abre o modal`, await p.locator('.mbox').isVisible() && new URL(p.url()).pathname === '/produto/naked-cake-morango/');
+  ok(`${T} não existe botão "Ver modelo 3D" (só foto e "Ver na minha mesa")`, await p.locator('#btn-3d').count() === 0 && await p.locator('#btn-ar').count() === 1);
   ok(`${T} 3D NÃO abre sozinho`, await p.locator('model-viewer').count() === 0 && await p.locator('.viewer').isHidden());
   ok(`${T} sem o título "Escolha o tamanho"`, !/Escolha o tamanho/i.test(await p.locator('.mbox').innerText()));
   ok(`${T} tamanhos em carrossel (cm, porções e preço)`, (await p.locator('#opts .opt').count()) === 3 && /Ø 20 cm/.test(await p.locator('#opts .opt.on').innerText()) && await p.locator('#opts').evaluate((e) => getComputedStyle(e).overflowX === 'auto'));
   await shot('03-modal');
   await p.click('#btn-ar');
   await p.waitForSelector('.pop');
-  ok(`${T} "Ver na minha mesa" abre pop-up de tamanho com valores`, /Qual tamanho você deseja/.test(await p.locator('.pop').innerText()) && (await p.locator('.popt').count()) === 3 && /R\$/.test(await p.locator('.popt').nth(2).innerText()));
+  ok(`${T} "Ver na minha mesa" abre pop-up só com os tamanhos (sem valores)`, /Qual tamanho você deseja/.test(await p.locator('.pop').innerText()) && (await p.locator('.popt').count()) === 3 && !/R\$/.test(await p.locator('.pop').innerText()) && /Ø 25 cm/.test(await p.locator('.popt').nth(2).innerText()));
   await shot('04-pop-tamanho');
   await p.locator('.popt').nth(2).click();
   await p.click('#pop-ok');
   await p.waitForFunction(() => { const m = document.querySelector('model-viewer'); return m && m.loaded && m.scale.startsWith('0.35'); }, null, { timeout: 45000 });
   await p.waitForTimeout(1500);
+  ok(`${T} depois do tamanho, o modelo aparece em cima com botão para ver na mesa`, await p.locator('#v-ar').isVisible());
   ok(`${T} 3D abre no tamanho escolhido, com medidas`, /Grande/.test(await p.locator('#opts .opt.on').innerText()) && await p.locator('.cotas text').count() >= 1);
   await shot('05-3d-medidas');
   const attrs = await p.evaluate(() => { const m = document.querySelector('model-viewer'); return ['ar-modes', 'ar-scale', 'ar-placement'].map((a) => m.getAttribute(a)).join('|') + '|' + m.hasAttribute('ar'); });
@@ -76,7 +78,10 @@ for (const vp of vps) {
   await p.fill('#m-recado', 'Parabéns, Ana!');
   ok(`${T} botão soma complemento`, /179,10/.test(await p.locator('#m-add').innerText()), (await p.locator('#m-add').innerText()).trim());
   await p.click('#m-add');
+  await p.waitForSelector('.voa-foto', { timeout: 1500 });
+  ok(`${T} adicionar: a foto do produto voa até a sacola`, true);
   await p.waitForSelector('#drawer.on', { timeout: 5000 });
+  ok(`${T} sacola abre depois, com o item recém-adicionado em destaque`, await p.locator('.li.novo').count() >= 1 && await p.locator('#cart-body.anim-entrada').count() === 1);
   await p.waitForTimeout(500);
   await shot('06-sacola');
   ok(`${T} sacola com item e complemento`, (await p.locator('.li').count()) === 2);
@@ -208,6 +213,16 @@ for (const vp of vps) {
   console.log(`      impacto: ${toastTxt}`);
   ok(`${T} admin: atualizar preço mostra o impacto em R$ nas receitas`, /subiu R\$\s?2,00/.test(toastTxt));
   ok(`${T} admin: histórico de preço guardado`, await p.locator('details.hist').count() >= 1);
+  // agente financeiro (WhatsApp), em manutenção
+  ok(`${T} admin: menu organizado em grupos (Painel, Cardápio, Mais)`, (await p.locator('.ang').count()) === 3);
+  await p.click('.an[data-v="agente"]');
+  ok(`${T} admin/agente: avisa que está em manutenção e não deixa conectar`, /Em manutenção/.test(await p.locator('#v-agente').innerText()) && await p.locator('#ag-conectar').isDisabled());
+  await p.fill('#ag-whats', '38999990000'); await p.fill('#ag-nome', 'Ana'); await p.fill('#ag-neg', 'Doce da Ana');
+  ok(`${T} admin/agente: número ganha máscara`, (await p.inputValue('#ag-whats')) === '(38) 99999-0000', await p.inputValue('#ag-whats'));
+  await p.click('#fag button[type=submit]');
+  ok(`${T} admin/agente: perfil salvo só no navegador`, await p.evaluate(() => /Doce da Ana/.test(localStorage.getItem('minha-doceria-admin-v2') || '')));
+  await semEstouro('admin agente');
+  await shot('17-admin-agente');
   // produtos (catálogo estilo CMS)
   await p.click('.an[data-v="produtos"]');
   ok(`${T} admin/produtos: miniatura do site com os 18 produtos e um "novo produto" por categoria`, (await p.locator('#v-produtos .mini-card').count()) === 18 && (await p.locator('#v-produtos .mini-add').count()) === 5 && await p.locator('#v-produtos .mf-tabs').isVisible());

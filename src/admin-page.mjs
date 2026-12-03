@@ -1,7 +1,12 @@
 // Casca HTML do painel /admin/. A lógica fica em admin.js (dados no localStorage do navegador).
 export function adminPage({ loja, VER, spriteSvg, icon, head, logoHtml, produtos }) {
-  const nav = [['resumo', 'chart', 'Resumo'], ['vendas', 'cart', 'Vendas'], ['gastos', 'tag', 'Gastos'], ['invest', 'box', 'Investimentos'], ['produtos', 'store', 'Produtos'], ['ingredientes', 'cookie', 'Ingredientes'], ['receitas', 'cake', 'Receitas'], ['dados', 'download', 'Dados']]
-    .map(([id, ic, nome], i) => `<button type="button" class="an${i === 0 ? ' on' : ''}" data-v="${id}">${icon(ic)}<span>${nome}</span></button>`).join('');
+  const grupos = [
+    ['Painel', [['resumo', 'chart', 'Resumo'], ['vendas', 'cart', 'Vendas'], ['gastos', 'tag', 'Gastos'], ['invest', 'box', 'Investimentos']]],
+    ['Cardápio', [['produtos', 'store', 'Produtos'], ['ingredientes', 'cookie', 'Ingredientes'], ['receitas', 'cake', 'Receitas']]],
+    ['Mais', [['agente', 'whatsapp', 'Agente'], ['dados', 'download', 'Dados']]],
+  ];
+  let primeiro = true;
+  const nav = grupos.map(([g, itens]) => `<span class="ang" role="group" aria-label="${g}"><small>${g}</small>${itens.map(([id, ic, nome]) => { const h = `<button type="button" class="an${primeiro ? ' on' : ''}" data-v="${id}">${icon(ic)}<span>${nome}</span></button>`; primeiro = false; return h; }).join('')}</span>`).join('');
   const cat = JSON.stringify(produtos).replace(/</g, '\\u003c');
   return `${head({ titulo: `Painel financeiro — ${loja.nome}`, desc: 'Painel financeiro interno.', url: '/admin/', og: '/og/home.jpg', noindex: true, extra: `<link rel="stylesheet" href="/assets/admin.css?v=${VER}">` })}
 <body class="admin">${spriteSvg}
@@ -14,7 +19,7 @@ export function adminPage({ loja, VER, spriteSvg, icon, head, logoHtml, produtos
   <div class="wrap"><div class="bar-per" id="bar-per"></div></div>
   <main class="wrap am">
     <section id="v-resumo" class="av"></section><section id="v-vendas" class="av" hidden></section><section id="v-gastos" class="av" hidden></section>
-    <section id="v-invest" class="av" hidden></section><section id="v-produtos" class="av" hidden></section><section id="v-ingredientes" class="av" hidden></section><section id="v-receitas" class="av" hidden></section><section id="v-dados" class="av" hidden></section>
+    <section id="v-invest" class="av" hidden></section><section id="v-produtos" class="av" hidden></section><section id="v-ingredientes" class="av" hidden></section><section id="v-receitas" class="av" hidden></section><section id="v-agente" class="av" hidden></section><section id="v-dados" class="av" hidden></section>
     <p class="aviso topo">${icon('info')}<span>Os dados ficam só neste navegador (não vão para servidor). Faça backup em “Dados”. A versão com nuvem, login e o robô do WhatsApp vem depois.</span></p>
   </main>
 </div>
