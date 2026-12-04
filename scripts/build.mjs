@@ -1,6 +1,7 @@
 // Build estático: lê dados/*.json e gera dist/ (home, /produto/<slug>/, /calibrar/, /marca/, /admin/, sitemap...).
 // Uso: node scripts/build.mjs   (Netlify: build command "npm run build", publish directory "dist")
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import sharp from 'sharp';
 import { icon, spriteSvg } from '../src/icons.mjs';
@@ -15,6 +16,8 @@ const cat = JSON.parse(fs.readFileSync(path.join(raiz, 'dados/produtos.json'), '
 const { produtos, complementos, order_bump } = cat;
 const ped = loja.pedido, T = loja.textos;
 const VER = Date.now().toString(36);
+// O GLB fica em cache por 1 ano (immutable): a URL leva o hash do arquivo para o navegador baixar de novo quando o modelo muda.
+const modeloUrl = (arq) => { try { return arq + '?v=' + crypto.createHash('md5').update(fs.readFileSync(path.join(raiz, 'public', arq))).digest('hex').slice(0, 10); } catch { return arq; } };
 
 const brl = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -94,8 +97,8 @@ const clientData = () => ({
       promo: p.promocao ? { pct: p.promocao.pct, rotulo: p.promocao.rotulo } : null,
       unidade: p.unidade_porcao || 'pessoas', padrao: p.opcao_padrao ?? 0, complementos: p.complementos || [],
       fotos: fotosOk(p).map((f) => ({ src: f.src, alt: f.alt, render: !!f.render })),
-      opcoes: p.opcoes.map((o) => ({ nome: o.nome, preco: precoFinal(p, o), de: p.promocao ? o.preco : null, porcoes: o.porcoes || null, d: o.diametro_cm || null, h: o.altura_cm || null, s: o.ar_escala || null })),
-      modelo: m ? { src: m.arquivo, prop: m.proporcao_corpo, ph: m.proporcao_altura_corpo || 1, calibrado: !!m.calibrado } : null,
+      opcoes: p.opcoes.map((o) => ({ nome: o.nome, preco: precoFinal(p, o), de: p.promocao ? o.preco : null, porcoes: o.porcoes || null, d: o.diametro_cm || null, h: o.altura_cm || null, s: o.ar_escala || null, sy: o.ar_escala_altura || null })),
+      modelo: m ? { src: modeloUrl(m.arquivo), prop: m.proporcao_corpo, ph: m.proporcao_altura_corpo || 1, calibrado: !!m.calibrado } : null,
     };
   }),
 });
@@ -184,7 +187,7 @@ function calibrarPage() {
       <label class="lbl" for="c-diam">Diâmetro real do corpo (cm)</label><input id="c-diam" type="number" min="5" max="60" step="0.5">
       <div class="calib-out"><span>Diâmetro do corpo com a escala atual</span><b id="c-cm">—</b><span>ar_escala sugerido para o diâmetro real</span><b id="c-sug">—</b><span>Trecho para colar no JSON</span><code id="c-json">—</code></div>
       <button type="button" class="btn btn-ghost" id="c-copy">${icon('check')}Copiar valor</button></div></div></div>`;
-  const dados = JSON.stringify(itens.map((p) => ({ slug: p.slug, nome: p.nome, src: p.modelo3d.arquivo, prop: p.modelo3d.proporcao_corpo, opcoes: p.opcoes.map((o) => ({ nome: o.nome, d: o.diametro_cm, s: o.ar_escala })) }))).replace(/</g, '\\u003c');
+  const dados = JSON.stringify(itens.map((p) => ({ slug: p.slug, nome: p.nome, src: modeloUrl(p.modelo3d.arquivo), prop: p.modelo3d.proporcao_corpo, opcoes: p.opcoes.map((o) => ({ nome: o.nome, d: o.diametro_cm, s: o.ar_escala })) }))).replace(/</g, '\\u003c');
   return pagina({ titulo: `Calibrar AR — ${loja.nome}`, desc: 'Ferramenta interna de calibração de escala do AR.', url: '/calibrar/', og: '/og/home.jpg', noindex: true }, main, { scripts: `<script id="calib-data" type="application/json">${dados}</script>` });
 }
 
@@ -218,7 +221,7 @@ self.addEventListener('fetch', (e) => {
 grava('index.html', home());
 for (const p of produtos) grava(`produto/${p.slug}/index.html`, home(p.slug, p));
 grava('calibrar/index.html', calibrarPage());
-grava('admin/index.html', adminPage({ loja, VER, spriteSvg: spriteSvg(), icon, head, logoHtml, produtos: { produtos: produtos.map((p) => ({ slug: p.slug, nome: p.nome, categoria: p.categoria, descricao: p.descricao, destaque: p.destaque || null, promo: p.promocao ? { pct: p.promocao.pct, rotulo: p.promocao.rotulo } : null, complementos: p.complementos || [], fotos: fotosOk(p).map((f) => ({ src: f.src, alt: f.alt })), opcoes: p.opcoes.map((o) => ({ nome: o.nome, preco: o.preco, porcoes: o.porcoes || null, d: o.diametro_cm || null, h: o.altura_cm || null, s: o.ar_escala || null })), modelo: p.modelo3d ? { src: p.modelo3d.arquivo, prop: p.modelo3d.proporcao_corpo, ph: p.modelo3d.proporcao_altura_corpo || 1, calibrado: !!p.modelo3d.calibrado } : null })), categorias: cat.categorias, complementos } }));
+grava('admin/index.html', adminPage({ loja, VER, spriteSvg: spriteSvg(), icon, head, logoHtml, produtos: { produtos: produtos.map((p) => ({ slug: p.slug, nome: p.nome, categoria: p.categoria, descricao: p.descricao, destaque: p.destaque || null, promo: p.promocao ? { pct: p.promocao.pct, rotulo: p.promocao.rotulo } : null, complementos: p.complementos || [], fotos: fotosOk(p).map((f) => ({ src: f.src, alt: f.alt })), opcoes: p.opcoes.map((o) => ({ nome: o.nome, preco: o.preco, porcoes: o.porcoes || null, d: o.diametro_cm || null, h: o.altura_cm || null, s: o.ar_escala || null })), modelo: p.modelo3d ? { src: modeloUrl(p.modelo3d.arquivo), prop: p.modelo3d.proporcao_corpo, ph: p.modelo3d.proporcao_altura_corpo || 1, calibrado: !!p.modelo3d.calibrado } : null })), categorias: cat.categorias, complementos } }));
 grava('marca/index.html', marcaPage({ loja, VER, spriteSvg: spriteSvg(), icon, logoHtml, markSvg, head }));
 grava('favicon.svg', markFile().replace(' width="512" height="512"', ''));
 grava('marca/logo-marca.svg', markFile());

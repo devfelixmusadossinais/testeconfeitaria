@@ -322,9 +322,9 @@
     if (M !== st) return;
     if (st.mv) { st.mv.remove(); st.mv = null; }
     if (st.svg) st.svg.innerHTML = '';
-    const s = st.p.opcoes[st.op].s, cfg = st.p.modelo;
+    const s = st.p.opcoes[st.op].s, sy = st.p.opcoes[st.op].sy || s, cfg = st.p.modelo;
     const novo = document.createElement('model-viewer');
-    const at = { src: cfg.src, alt: `${st.p.nome} em 3D`, loading: 'eager', 'camera-controls': '', 'touch-action': 'pan-y', 'shadow-intensity': '1.1', 'shadow-softness': '.9', exposure: '1.05', 'environment-image': 'neutral', 'camera-orbit': '0deg 82deg auto', 'interaction-prompt': 'none', ar: '', 'ar-modes': 'webxr scene-viewer quick-look', 'ar-scale': 'fixed', 'ar-placement': 'floor', scale: `${s} ${s} ${s}` };
+    const at = { src: cfg.src, alt: `${st.p.nome} em 3D`, loading: 'eager', 'camera-controls': '', 'touch-action': 'pan-y', 'shadow-intensity': '1.1', 'shadow-softness': '.9', exposure: '1.05', 'environment-image': 'neutral', 'camera-orbit': '0deg 82deg auto', 'interaction-prompt': 'none', ar: '', 'ar-modes': 'webxr scene-viewer quick-look', 'ar-scale': 'fixed', 'ar-placement': 'floor', scale: `${s} ${sy} ${s}` };
     if (!st.medidas) at['auto-rotate'] = '';
     for (const [k, v] of Object.entries(at)) novo.setAttribute(k, v);
     viewer.prepend(novo); st.mv = novo;

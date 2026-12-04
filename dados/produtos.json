@@ -40,7 +40,8 @@
      "diametro_cm": 15,
      "altura_cm": 10,
      "preco": 129,
-     "ar_escala": 0.75
+     "ar_escala": 0.75,
+     "ar_escala_altura": 0.741
     },
     {
      "nome": "Médio",
@@ -48,7 +49,8 @@
      "diametro_cm": 20,
      "altura_cm": 12,
      "preco": 189,
-     "ar_escala": 1.0
+     "ar_escala": 1.0,
+     "ar_escala_altura": 0.889
     },
     {
      "nome": "Grande",
@@ -56,7 +58,8 @@
      "diametro_cm": 25,
      "altura_cm": 14,
      "preco": 279,
-     "ar_escala": 1.25
+     "ar_escala": 1.25,
+     "ar_escala_altura": 1.038
     }
    ],
    "opcao_padrao": 1,
